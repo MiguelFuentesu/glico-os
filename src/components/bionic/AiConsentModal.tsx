@@ -1,4 +1,5 @@
 import { CheckCircle2, ShieldAlert, X } from 'lucide-react';
+import { useRegisterBackOverlay } from '../../hooks/useAndroidBackButton';
 
 interface AiConsentModalProps {
   isOpen: boolean;
@@ -7,6 +8,8 @@ interface AiConsentModalProps {
 }
 
 export function AiConsentModal({ isOpen, onAccept, onCancel }: AiConsentModalProps) {
+  useRegisterBackOverlay(isOpen, onCancel);
+
   if (!isOpen) return null;
 
   return (

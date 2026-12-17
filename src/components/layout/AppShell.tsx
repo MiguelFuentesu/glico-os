@@ -22,7 +22,7 @@ export function AppShell({
   return (
     <div className="min-h-screen w-full overflow-x-hidden bg-canvas text-textPrimary">
       <div className="mx-auto flex min-h-screen w-full max-w-md flex-col pb-24">
-        <header className="sticky top-0 z-20 flex items-center justify-between border-b border-borderSubtle bg-canvas/95 px-4 py-2.5 backdrop-blur">
+        <header className="sticky top-0 z-20 flex items-center justify-between border-b border-borderSubtle bg-canvas/95 px-4 pb-2.5 pt-[calc(0.625rem+env(safe-area-inset-top))] backdrop-blur">
           <div className="flex items-center gap-2.5">
             <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-borderSubtle bg-surface font-mono text-xs font-bold text-accentPrimary">
               G2

@@ -8,7 +8,7 @@ import { VisionPlatePanel } from '../components/bionic/VisionPlatePanel';
 import { VoiceKitchenPanel } from '../components/bionic/VoiceKitchenPanel';
 import type { AisleCategory, FoodItem, MealEntry, MealWindow } from '../types/core';
 
-type RegistryMode = 'catalog' | 'scanner' | 'vision' | 'voice';
+export type RegistryMode = 'catalog' | 'scanner' | 'vision' | 'voice';
 
 interface MealsRegistryViewProps {
   isLoading: boolean;
@@ -17,6 +17,8 @@ interface MealsRegistryViewProps {
   foods: FoodItem[];
   meals: MealEntry[];
   blacklist: string[];
+  mode?: RegistryMode;
+  onChangeMode?: (mode: RegistryMode) => void;
   onToggleFavorite: (food: FoodItem) => void;
   onQuickLogFood: (food: FoodItem) => void;
   onEditMeal: (entry: MealEntry) => void;
@@ -51,6 +53,8 @@ export function MealsRegistryView({
   foods,
   meals,
   blacklist,
+  mode: controlledMode,
+  onChangeMode,
   onToggleFavorite,
   onQuickLogFood,
   onEditMeal,
@@ -61,7 +65,12 @@ export function MealsRegistryView({
   onRegisterMeals,
   onOpenSettings,
 }: MealsRegistryViewProps) {
-  const [mode, setMode] = useState<RegistryMode>('catalog');
+  const [internalMode, setInternalMode] = useState<RegistryMode>('catalog');
+  const mode = controlledMode ?? internalMode;
+  const setMode = (nextMode: RegistryMode) => {
+    setInternalMode(nextMode);
+    onChangeMode?.(nextMode);
+  };
   const [query, setQuery] = useState('');
   const [aisleFilter, setAisleFilter] = useState<AisleCategory | 'ALL'>('ALL');
   const [onlyFavorites, setOnlyFavorites] = useState(false);

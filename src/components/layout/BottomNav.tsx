@@ -20,7 +20,7 @@ export function BottomNav({ activeTab, onSelectTab, onOpenQuickAdd }: BottomNavP
   return (
     <nav
       aria-label="Navegación principal"
-      className="fixed bottom-0 left-0 right-0 z-30 border-t border-borderSubtle bg-canvas/95 backdrop-blur"
+      className="fixed bottom-0 left-0 right-0 z-30 border-t border-borderSubtle bg-canvas/95 pb-[env(safe-area-inset-bottom)] backdrop-blur"
     >
       <div className="mx-auto flex max-w-md items-center justify-between gap-1 px-2 py-1.5">
         <button

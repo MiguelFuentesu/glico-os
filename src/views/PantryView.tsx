@@ -16,7 +16,7 @@ import type {
   UserProfile,
 } from '../types/core';
 
-type PantryTabMode = 'inventory' | 'shopping' | 'chef';
+export type PantryTabMode = 'inventory' | 'shopping' | 'chef';
 
 interface PantryViewProps {
   isLoading: boolean;
@@ -28,6 +28,8 @@ interface PantryViewProps {
   recentMeals: MealEntry[];
   pantry: PantryItem[];
   foods: FoodItem[];
+  subTab?: PantryTabMode;
+  onChangeSubTab?: (tab: PantryTabMode) => void;
   onUpsertPantryItem: (input: {
     food: FoodItem;
     currentStockGrams: number;
@@ -52,6 +54,8 @@ export function PantryView({
   recentMeals,
   pantry,
   foods,
+  subTab: controlledSubTab,
+  onChangeSubTab,
   onUpsertPantryItem,
   onRestockPantryItem,
   onDeletePantryItem,
@@ -59,7 +63,12 @@ export function PantryView({
   onRegisterRecipe,
   onOpenSettings,
 }: PantryViewProps) {
-  const [subTab, setSubTab] = useState<PantryTabMode>('inventory');
+  const [internalSubTab, setInternalSubTab] = useState<PantryTabMode>('inventory');
+  const subTab = controlledSubTab ?? internalSubTab;
+  const setSubTab = (nextSubTab: PantryTabMode) => {
+    setInternalSubTab(nextSubTab);
+    onChangeSubTab?.(nextSubTab);
+  };
 
   const shoppingGroups = useMemo(
     () => buildPredictiveShoppingList(pantry, recentMeals, 7),

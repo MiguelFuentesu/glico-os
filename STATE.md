@@ -2,7 +2,7 @@
 
 **Última actualización:** 2026-12-17
 **Repositorio:** `C:\dev\glico-os` (público: `https://github.com/MiguelFuentesu/glico-os`; rama `main`)
-**Estado Actual:** **Fase 4 & Empaquetado Android Capacitor (`com.glicoos.app`) — COMPLETADAS** (17 archivos / 52 tests PASS, `tsc --noEmit` PASS, `qa:static` PASS, `build` PWA PASS, `cap sync android` PASS, auditado en navegador).
+**Estado Actual:** **Fase 4 & Empaquetado Android Capacitor (`com.glicoos.app` v2.0.1) — COMPLETADAS** (18 archivos / 61 tests PASS, `tsc --noEmit` PASS, `qa:static` PASS, `build` PWA PASS, `cap sync android` PASS).
 
 ---
 
@@ -59,6 +59,9 @@ Precedencia normativa estricta aplicada en todo el repositorio: **`03_DESIGN_SEC
 - **ADR-011 — Empaquetado Formal Android con Capacitor (`com.glicoos.app`):**
   Para cumplir con instalación formal en Android y publicación futura en Google Play Store sin duplicar código base, se integró `@capacitor/android` (`com.glicoos.app`, `webDir: 'dist'`) con permisos nativos (`CAMERA`, `RECORD_AUDIO`, `POST_NOTIFICATIONS`) e íconos OLED en `android/app/src/main/res/mipmap-*`, compilando automáticamente `app-debug.apk` y `app-release.aab` en `.github/workflows/android-apk.yml`.
 
+- **ADR-012 — Navegación Nativa Atrás Android (Botones y Gestos) vía `@capacitor/app`:**
+  Para responder nativamente tanto a la barra de 3 botones como a los gestos de deslizamiento lateral de Android (`OnBackPressedDispatcher` en Capacitor 6), se integró `@capacitor/app@^6.0.1` sin modificar `enableOnBackInvokedCallback` ni añadir botones "Atrás" redundantes. En `src/domain/navigationBack.ts` y `src/hooks/useAndroidBackButton.ts`, el botón/gesto Atrás resuelve en orden estricto: bloqueo en onboarding No-SaMD (`minimizeApp`), overlays LIFO (`AiConsentModal`), `ByokSettingsModal`, `MealModal`, sub-tabs activos de `Registro`/`Despensa`/`Telemetría`, retorno al tab `Cockpit` y confirmación de doble toque/gesto (`2000 ms`) antes de minimizar la app. Se añadieron `env(safe-area-inset-top/bottom)` en `AppShell`/`BottomNav`, colores OLED en barras del sistema Android (`styles.xml`) y `versionCode 2` / `versionName "2.0.1"` en `android/app/build.gradle`.
+
 ---
 
 ## 3. Matriz de Cumplimiento QA-01 a QA-08
@@ -69,7 +72,7 @@ Precedencia normativa estricta aplicada en todo el repositorio: **`03_DESIGN_SEC
 | **QA-02** | Sistema Visual 60-30-10 (sin `#000000`/`#FFFFFF`) | `PASS` | `npm run qa:static` (0 violaciones en `index.html`/`src/`); `ic_launcher_background.xml` corregido a `#0B0F17`; colores Tufte/Recharts alineados (`#F59E0B`, `#10B981`, `#38BDF8`, `#94A3B8`, `rgba(16, 185, 129, 0.12)`) |
 | **QA-03** | Accesibilidad WCAG (AA/AAA + `prefers-reduced-motion`) | `PASS` | `@media (prefers-reduced-motion: reduce)` en `src/index.css`; `#F1F5F9` sobre `#0B0F17`/`#121826` y `text-canvas` (`#0B0F17`) sobre CTAs `#F59E0B`/`#10B981` |
 | **QA-04** | Tipografía Tabular (`JetBrains Mono` + `tabular-nums`) | `PASS` | `npm run qa:static` verificó `tabular-nums` en `src/index.css`; ejes Recharts en `JetBrains Mono`; métricas clínicas con `tabular-nums` |
-| **QA-05** | Seguridad AppSec (Zod `safeParse` + Error Boundaries + sin XSS) | `PASS` | 17 archivos / 52 tests Vitest PASS (`telemetry`, `calendarIcs`, `backup`, `supabaseSync`, etc.); `ErrorBoundary` por vista y sub-panel; `qa:static` 0 sinks XSS |
+| **QA-05** | Seguridad AppSec (Zod `safeParse` + Error Boundaries + sin XSS) | `PASS` | 18 archivos / 61 tests Vitest PASS (`navigationBack`, `telemetry`, `calendarIcs`, `backup`, `supabaseSync`, etc.); `ErrorBoundary` por vista y sub-panel; `qa:static` 0 sinks XSS |
 | **QA-06** | Privacidad & BYOK (cero claves en consola/exportación/repo) | `PASS` | `backup.test.ts` verifica exclusión total de claves BYOK en `.json` exportado; `0` PII en código/docs |
 | **QA-07** | Resiliencia de UI (Empty + Skeleton + Error Boundary) | `PASS` | `ViewStateWrapper` + `ErrorBoundary` en las 4 vistas y en `Métricas`, `Alertas` y `Datos` |
 | **QA-08** | Ergonomía Móvil (`375x812px`, `overflow-x`, tap `>=44px`, Tufte) | `PASS (con nota de entorno)` | `BottomNav` (`>=44px`), `.ics` Cockpit (`66.41x44 px`), 3 tabs `Telemetría` (`100.67x44 px`), botones `Alertas` (`309x44 px`) y `Datos` (`187x44 px`); gráfico Recharts SVG (`294x176 px`) en `375x812`. Limitación `webview_browser`: panel exterior a `1108px` y sin `page.evaluate()` |
@@ -94,6 +97,6 @@ Precedencia normativa estricta aplicada en todo el repositorio: **`03_DESIGN_SEC
 
 ```text
 Lee @STATE.md, @AGENTS.md y @docs/03_DESIGN_SECURITY_COMPLIANCE.md en C:\dev\glico-os.
-Las Fases 0, 1, 2, 3 y 4 + empaquetado Capacitor Android (com.glicoos.app) están completadas (52/52 tests, tsc, qa:static, build PWA, cap sync android).
+Las Fases 0, 1, 2, 3 y 4 + empaquetado Capacitor Android (com.glicoos.app v2.0.1 con navegación nativa atrás/gestos) están completadas (61/61 tests, tsc, qa:static, build PWA, cap sync android).
 Si el usuario solicita firma de Play Store (.aab firmado), mejoras de UX o nuevas funciones v2.1, parte desde este estado validado.
 ```

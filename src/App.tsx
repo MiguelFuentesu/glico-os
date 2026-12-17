@@ -24,10 +24,11 @@ import { OnboardingModal } from './components/common/OnboardingModal';
 import { MealModal } from './components/meals/MealModal';
 import { ByokSettingsModal } from './components/settings/ByokSettingsModal';
 import { DEFAULT_BLACKLISTED_INGREDIENTS } from './data/defaultBlacklist';
+import { useAndroidBackButton } from './hooks/useAndroidBackButton';
 import { CockpitView } from './views/CockpitView';
-import { MealsRegistryView } from './views/MealsRegistryView';
-import { PantryView } from './views/PantryView';
-import { TelemetryView } from './views/TelemetryView';
+import { MealsRegistryView, type RegistryMode } from './views/MealsRegistryView';
+import { PantryView, type PantryTabMode } from './views/PantryView';
+import { TelemetryView, type TelemetryTabMode } from './views/TelemetryView';
 import type {
   BodyMetric,
   DayType,
@@ -40,6 +41,9 @@ import type {
 
 export function App() {
   const [activeTab, setActiveTab] = useState<AppTab>('cockpit');
+  const [registryMode, setRegistryMode] = useState<RegistryMode>('catalog');
+  const [pantrySubTab, setPantrySubTab] = useState<PantryTabMode>('inventory');
+  const [telemetrySubTab, setTelemetrySubTab] = useState<TelemetryTabMode>('metrics');
   const [seedReady, setSeedReady] = useState(false);
   const [dbError, setDbError] = useState<string | null>(null);
   const [mealModalOpen, setMealModalOpen] = useState(false);
@@ -254,6 +258,36 @@ export function App() {
   };
 
   const blacklist = profile?.blacklistedIngredients ?? DEFAULT_BLACKLISTED_INGREDIENTS;
+  const onboardingRequired = Boolean(profile && !profile.noSaMdAccepted);
+
+  const hasNonDefaultSubTab =
+    (activeTab === 'registry' && registryMode !== 'catalog') ||
+    (activeTab === 'pantry' && pantrySubTab !== 'inventory') ||
+    (activeTab === 'telemetry' && telemetrySubTab !== 'metrics');
+
+  const closeMealModal = () => {
+    setMealModalOpen(false);
+    setEditingEntry(null);
+    setQuickFoodId(undefined);
+  };
+
+  const resetActiveSubTab = () => {
+    if (activeTab === 'registry') setRegistryMode('catalog');
+    if (activeTab === 'pantry') setPantrySubTab('inventory');
+    if (activeTab === 'telemetry') setTelemetrySubTab('metrics');
+  };
+
+  const { exitPromptVisible } = useAndroidBackButton({
+    onboardingRequired,
+    settingsOpen,
+    mealModalOpen,
+    hasNonDefaultSubTab,
+    activeTab,
+    onCloseSettings: () => setSettingsOpen(false),
+    onCloseMealModal: closeMealModal,
+    onResetSubTab: resetActiveSubTab,
+    onGoCockpit: () => setActiveTab('cockpit'),
+  });
 
   return (
     <AppShell
@@ -298,6 +332,8 @@ export function App() {
             foods={foods}
             meals={meals}
             blacklist={blacklist}
+            mode={registryMode}
+            onChangeMode={setRegistryMode}
             onToggleFavorite={(f) => void handleToggleFavorite(f)}
             onQuickLogFood={(f) => openNewMealModal(f.id)}
             onEditMeal={openEditMealModal}
@@ -323,6 +359,8 @@ export function App() {
             recentMeals={recentMeals}
             pantry={pantry}
             foods={foods}
+            subTab={pantrySubTab}
+            onChangeSubTab={setPantrySubTab}
             onUpsertPantryItem={async (input) => {
               await upsertPantryItem(input);
             }}
@@ -350,6 +388,8 @@ export function App() {
             metrics={metrics}
             allDailyLogs={allDailyLogs}
             allMeals={allMeals}
+            subTab={telemetrySubTab}
+            onChangeSubTab={setTelemetrySubTab}
             onSaveMetric={handleSaveBodyMetric}
             onPurgeAllData={() => purgeAllLocalData()}
             onOpenSettings={() => setSettingsOpen(true)}
@@ -365,11 +405,7 @@ export function App() {
           pantryItems={pantry}
           editingEntry={editingEntry}
           initialFoodId={quickFoodId}
-          onClose={() => {
-            setMealModalOpen(false);
-            setEditingEntry(null);
-            setQuickFoodId(undefined);
-          }}
+          onClose={closeMealModal}
           onSave={handleSaveMeal}
         />
       )}
@@ -381,6 +417,16 @@ export function App() {
           onUpdateBlacklist={handleUpdateBlacklist}
           onClose={() => setSettingsOpen(false)}
         />
+      )}
+
+      {exitPromptVisible && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="pointer-events-none fixed bottom-24 left-1/2 z-50 w-max max-w-[90vw] -translate-x-1/2 rounded-full border border-borderSubtle bg-elevated px-4 py-2 text-xs font-medium text-textPrimary shadow-lg"
+        >
+          Presiona o desliza atrás otra vez para salir
+        </div>
       )}
     </AppShell>
   );

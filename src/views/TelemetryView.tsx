@@ -8,7 +8,7 @@ import { BackupPrivacyPanel } from '../components/telemetry/BackupPrivacyPanel';
 import { computePeriWorkoutPlan } from '../domain/crononutrition';
 import type { BodyMetric, DailyLog, MealEntry, UserProfile } from '../types/core';
 
-type TelemetryTabMode = 'metrics' | 'alerts' | 'data';
+export type TelemetryTabMode = 'metrics' | 'alerts' | 'data';
 
 interface TelemetryViewProps {
   isLoading: boolean;
@@ -19,6 +19,8 @@ interface TelemetryViewProps {
   metrics: BodyMetric[];
   allDailyLogs: DailyLog[];
   allMeals: MealEntry[];
+  subTab?: TelemetryTabMode;
+  onChangeSubTab?: (tab: TelemetryTabMode) => void;
   onSaveMetric: (metric: BodyMetric) => Promise<void>;
   onPurgeAllData: () => Promise<void>;
   onOpenSettings: () => void;
@@ -33,11 +35,18 @@ export function TelemetryView({
   metrics,
   allDailyLogs,
   allMeals,
+  subTab: controlledSubTab,
+  onChangeSubTab,
   onSaveMetric,
   onPurgeAllData,
   onOpenSettings,
 }: TelemetryViewProps) {
-  const [subTab, setSubTab] = useState<TelemetryTabMode>('metrics');
+  const [internalSubTab, setInternalSubTab] = useState<TelemetryTabMode>('metrics');
+  const subTab = controlledSubTab ?? internalSubTab;
+  const setSubTab = (nextSubTab: TelemetryTabMode) => {
+    setInternalSubTab(nextSubTab);
+    onChangeSubTab?.(nextSubTab);
+  };
 
   const todayPlan = useMemo(
     () =>
