@@ -12,11 +12,16 @@ describe('foodSearch domain helper', () => {
     expect(matches.some((f) => f.name.includes('Plátano'))).toBe(true);
   });
 
-  it('returns empty array for unknown items like "salsa de tomate" and NEVER falls back to Aceite de oliva', () => {
-    const matches = filterCatalogFoods(DEFAULT_CLEAN_FOODS, { query: 'salsa de tomate' });
-    expect(matches).toEqual([]);
+  it('finds "salsa de tomate" in expanded catalog and returns null for unknown items without falling back', () => {
+    const tomatoMatches = filterCatalogFoods(DEFAULT_CLEAN_FOODS, { query: 'salsa de tomate' });
+    expect(tomatoMatches.some((f) => f.id === 'seed-salsa-tomate-natural')).toBe(true);
 
-    const resolved = resolveSelectedFood(matches, DEFAULT_CLEAN_FOODS[0]?.id ?? '');
+    const unknownMatches = filterCatalogFoods(DEFAULT_CLEAN_FOODS, {
+      query: 'producto inexistente xyz',
+    });
+    expect(unknownMatches).toEqual([]);
+
+    const resolved = resolveSelectedFood(unknownMatches, DEFAULT_CLEAN_FOODS[0]?.id ?? '');
     expect(resolved).toBeNull();
   });
 

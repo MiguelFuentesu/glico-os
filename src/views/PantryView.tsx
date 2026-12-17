@@ -41,7 +41,6 @@ interface PantryViewProps {
   onDeletePantryItem: (pantryItemId: string) => Promise<void>;
   onLoadSuggestedStaples: () => Promise<number>;
   onRegisterRecipe: (entries: MealEntry[]) => Promise<void>;
-  onOpenSettings: () => void;
 }
 
 export function PantryView({
@@ -61,7 +60,6 @@ export function PantryView({
   onDeletePantryItem,
   onLoadSuggestedStaples,
   onRegisterRecipe,
-  onOpenSettings,
 }: PantryViewProps) {
   const [internalSubTab, setInternalSubTab] = useState<PantryTabMode>('inventory');
   const subTab = controlledSubTab ?? internalSubTab;
@@ -190,7 +188,6 @@ export function PantryView({
               pantry={pantry}
               foods={foods}
               onRegisterRecipe={onRegisterRecipe}
-              onOpenSettings={onOpenSettings}
             />
           </ErrorBoundary>
         )}

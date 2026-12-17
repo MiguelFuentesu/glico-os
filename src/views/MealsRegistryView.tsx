@@ -1,15 +1,16 @@
 import { useMemo, useState } from 'react';
-import { BookOpen, Camera, Mic, Plus, QrCode, Search, Star } from 'lucide-react';
+import { BookOpen, Globe, Mic, Plus, QrCode, Search, Star } from 'lucide-react';
 import { ViewStateWrapper } from '../components/common/ViewStateWrapper';
 import { ErrorBoundary } from '../components/layout/ErrorBoundary';
 import { MealList } from '../components/meals/MealList';
 import { BarcodeScannerPanel } from '../components/bionic/BarcodeScannerPanel';
-import { VisionPlatePanel } from '../components/bionic/VisionPlatePanel';
 import { VoiceKitchenPanel } from '../components/bionic/VoiceKitchenPanel';
+import { OFF_ODBL_ATTRIBUTION } from '../data/defaultPresets';
 import { filterCatalogFoods } from '../domain/foodSearch';
+import { searchProductsByText } from '../services/openFoodFacts';
 import type { AisleCategory, FoodItem, MealEntry, MealWindow } from '../types/core';
 
-export type RegistryMode = 'catalog' | 'scanner' | 'vision' | 'voice';
+export type RegistryMode = 'catalog' | 'scanner' | 'voice';
 
 interface MealsRegistryViewProps {
   isLoading: boolean;
@@ -33,7 +34,6 @@ interface MealsRegistryViewProps {
     timestamp: string;
   }) => Promise<void>;
   onRegisterMeals: (entries: MealEntry[]) => Promise<void>;
-  onOpenSettings: () => void;
   onOpenCreateFood: (initialName?: string) => void;
 }
 
@@ -65,7 +65,6 @@ export function MealsRegistryView({
   onSaveFoodToCatalog,
   onSaveAndLogFood,
   onRegisterMeals,
-  onOpenSettings,
   onOpenCreateFood,
 }: MealsRegistryViewProps) {
   const [internalMode, setInternalMode] = useState<RegistryMode>('catalog');
@@ -77,6 +76,10 @@ export function MealsRegistryView({
   const [query, setQuery] = useState('');
   const [aisleFilter, setAisleFilter] = useState<AisleCategory | 'ALL'>('ALL');
   const [onlyFavorites, setOnlyFavorites] = useState(false);
+
+  const [offSearching, setOffSearching] = useState(false);
+  const [offError, setOffError] = useState<string | null>(null);
+  const [offResults, setOffResults] = useState<FoodItem[]>([]);
 
   const filteredFoods = useMemo(
     () =>
@@ -91,9 +94,30 @@ export function MealsRegistryView({
   const modeButtons: Array<{ id: RegistryMode; label: string; Icon: typeof BookOpen }> = [
     { id: 'catalog', label: 'Catálogo', Icon: BookOpen },
     { id: 'scanner', label: 'Escáner', Icon: QrCode },
-    { id: 'vision', label: 'Foto IA', Icon: Camera },
     { id: 'voice', label: 'Voz', Icon: Mic },
   ];
+
+  const handleOnlineSearch = async () => {
+    setOffError(null);
+    setOffResults([]);
+    setOffSearching(true);
+    try {
+      const res = await searchProductsByText(query, blacklist);
+      if (!res.ok) {
+        setOffError(res.error);
+        return;
+      }
+      if (res.items.length === 0) {
+        setOffError(
+          `Sin coincidencias online para "${query.trim()}". Crea el alimento con Foto de Etiqueta.`
+        );
+        return;
+      }
+      setOffResults(res.items.map((item) => item.food));
+    } finally {
+      setOffSearching(false);
+    }
+  };
 
   return (
     <ViewStateWrapper
@@ -107,7 +131,7 @@ export function MealsRegistryView({
         <div
           role="tablist"
           aria-label="Modos de registro Ojo Biónico"
-          className="grid grid-cols-4 gap-1.5 rounded-2xl border border-borderSubtle bg-surface p-1.5"
+          className="grid grid-cols-3 gap-1.5 rounded-2xl border border-borderSubtle bg-surface p-1.5"
         >
           {modeButtons.map(({ id, label, Icon }) => {
             const active = mode === id;
@@ -138,17 +162,6 @@ export function MealsRegistryView({
               blacklist={blacklist}
               onSaveFoodToCatalog={onSaveFoodToCatalog}
               onSaveAndLogFood={onSaveAndLogFood}
-            />
-          </ErrorBoundary>
-        )}
-
-        {mode === 'vision' && (
-          <ErrorBoundary moduleName="Visión IA Gemini">
-            <VisionPlatePanel
-              todayKey={todayKey}
-              onOpenSettings={onOpenSettings}
-              onOpenManualModal={onOpenNewMeal}
-              onRegisterMeals={onRegisterMeals}
             />
           </ErrorBoundary>
         )}
@@ -199,7 +212,7 @@ export function MealsRegistryView({
                   className="cockpit-transition inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-accentAction/40 bg-elevated px-3 text-xs font-bold text-accentAction hover:border-accentAction"
                 >
                   <Plus className="h-4 w-4" aria-hidden="true" />
-                  Nuevo Alimento
+                  Nuevo / Etiqueta
                 </button>
               </div>
 
@@ -213,7 +226,11 @@ export function MealsRegistryView({
                     type="search"
                     placeholder="Buscar alimento..."
                     value={query}
-                    onChange={(e) => setQuery(e.target.value)}
+                    onChange={(e) => {
+                      setQuery(e.target.value);
+                      setOffResults([]);
+                      setOffError(null);
+                    }}
                     className="min-h-[44px] w-full rounded-xl border border-borderSubtle bg-surface pl-9 pr-3 text-sm text-textPrimary placeholder:text-textMuted focus:border-accentPrimary focus:outline-none"
                   />
                 </div>
@@ -252,10 +269,79 @@ export function MealsRegistryView({
                 ))}
               </div>
 
+              {query.trim().length >= 2 && (
+                <button
+                  type="button"
+                  disabled={offSearching}
+                  onClick={() => void handleOnlineSearch()}
+                  className="cockpit-transition inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl border border-borderSubtle bg-surface px-3 text-xs font-semibold text-protein hover:border-protein/60 disabled:opacity-60"
+                >
+                  <Globe className="h-4 w-4" aria-hidden="true" />
+                  {offSearching
+                    ? 'Buscando en Open Food Facts...'
+                    : `Buscar "${query.trim()}" en Open Food Facts (Gratis)`}
+                </button>
+              )}
+
+              {offError && (
+                <p className="rounded-xl border border-borderSubtle bg-surface p-3 text-xs text-textMuted">
+                  {offError}
+                </p>
+              )}
+
+              {offResults.length > 0 && (
+                <div className="space-y-2 rounded-2xl border border-protein/40 bg-surface p-3">
+                  <p className="text-xs font-bold text-protein">
+                    Resultados Open Food Facts ({offResults.length})
+                  </p>
+                  <div className="space-y-1.5">
+                    {offResults.map((food) => (
+                      <div
+                        key={food.id}
+                        className="flex items-center justify-between gap-2 rounded-xl border border-borderSubtle bg-canvas px-3 py-2"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-xs font-semibold text-textPrimary">
+                            {food.name} {food.brand ? `· ${food.brand}` : ''}
+                          </p>
+                          <p className="tabular-nums font-mono text-[10px] text-textMuted">
+                            100g: {food.macrosPer100g.calories} kcal · {food.macrosPer100g.protein}P{' '}
+                            {food.macrosPer100g.carbs}C {food.macrosPer100g.fats}G ·{' '}
+                            <span
+                              className={
+                                food.auditStatus === 'TOXIC'
+                                  ? 'text-alert'
+                                  : food.auditStatus === 'WARNING'
+                                    ? 'text-accentPrimary'
+                                    : 'text-accentAction'
+                              }
+                            >
+                              {food.auditStatus}
+                            </span>
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            void onSaveFoodToCatalog(food);
+                            setOffResults([]);
+                          }}
+                          className="min-h-[44px] shrink-0 rounded-xl bg-accentAction px-3 text-xs font-bold text-canvas"
+                        >
+                          Agregar
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                  <p className="text-[10px] text-textMuted">{OFF_ODBL_ATTRIBUTION}</p>
+                </div>
+              )}
+
               {filteredFoods.length === 0 ? (
                 <div className="space-y-3 rounded-2xl border border-borderSubtle bg-surface p-5 text-center">
                   <p className="text-xs font-semibold text-textPrimary">
-                    Ningún alimento coincide con {query.trim() ? `"${query.trim()}"` : 'el filtro actual'}.
+                    Ningún alimento coincide localmente con{' '}
+                    {query.trim() ? `"${query.trim()}"` : 'el filtro actual'}.
                   </p>
                   <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                     <button

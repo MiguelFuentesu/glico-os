@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { DEFAULT_BLACKLISTED_INGREDIENTS } from '../data/defaultBlacklist';
-import { fetchProductByBarcode } from './openFoodFacts';
+import { fetchProductByBarcode, searchProductsByText } from './openFoodFacts';
 
 describe('Open Food Facts v2 client', () => {
   it('validates barcode format before calling network', async () => {
@@ -64,5 +64,46 @@ describe('Open Food Facts v2 client', () => {
       badJsonFetch
     );
     expect(badRes.ok).toBe(false);
+  });
+
+  it('searches Open Food Facts by text ($0, zero API key) and audits returned items', async () => {
+    const mockFetch = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          products: [
+            {
+              code: '7809999000011',
+              product_name: 'Salsa de Tomate Tradicional',
+              brands: 'Marca Local',
+              ingredients_text: 'Tomate, sal, albahaca',
+              nutriments: {
+                'energy-kcal_100g': 35,
+                proteins_100g: 1.5,
+                carbohydrates_100g: 6.2,
+                fat_100g: 0.3,
+              },
+            },
+            {
+              code: '7809999000022',
+              product_name: '',
+            },
+          ],
+        }),
+        { status: 200 }
+      )
+    );
+
+    const res = await searchProductsByText(
+      'salsa de tomate',
+      DEFAULT_BLACKLISTED_INGREDIENTS,
+      mockFetch
+    );
+
+    expect(res.ok).toBe(true);
+    if (res.ok) {
+      expect(res.items).toHaveLength(1);
+      expect(res.items[0].food.name).toBe('Salsa de Tomate Tradicional');
+      expect(res.items[0].audit.auditStatus).toBe('CLEAN');
+    }
   });
 });

@@ -1,11 +1,8 @@
 import { useMemo, useRef, useState } from 'react';
-import { CheckCircle2, Mic, MicOff, Sparkles } from 'lucide-react';
-import { AiConsentModal } from './AiConsentModal';
+import { CheckCircle2, Mic, MicOff } from 'lucide-react';
 import { calculateMacrosForGrams } from '../../domain/macros';
 import { parseSpanishVoiceCommand } from '../../domain/voiceParser';
 import { getCurrentHHMM } from '../../db/database';
-import { grantAiConsent, hasAiConsent, loadByokCredentials } from '../../services/credentials';
-import { parseVoiceWithGeminiFallback } from '../../services/geminiVision';
 import type { FoodItem, MealEntry, MealWindow } from '../../types/core';
 
 interface VoiceKitchenPanelProps {
@@ -70,11 +67,8 @@ export function VoiceKitchenPanel({
   const [windowTouched, setWindowTouched] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
-  const [aiLoading, setAiLoading] = useState(false);
-  const [consentOpen, setConsentOpen] = useState(false);
 
   const speechSupported = getSpeechRecognitionCtor() !== null;
-  const hasGeminiKey = loadByokCredentials().geminiApiKey.length > 0;
 
   const parsed = useMemo(
     () => parseSpanishVoiceCommand(transcript, foods),
@@ -90,7 +84,7 @@ export function VoiceKitchenPanel({
     const Ctor = getSpeechRecognitionCtor();
     if (!Ctor) {
       setErrorMsg(
-        'Tu navegador no soporta Web Speech API. Puedes escribir o pegar la frase manualmente abajo.'
+        'El reconocimiento por voz no está disponible en este dispositivo. Puedes escribir o pegar la frase manualmente abajo.'
       );
       return;
     }
@@ -150,38 +144,6 @@ export function VoiceKitchenPanel({
     setWindowTouched(false);
   };
 
-  const handleGeminiFallback = async (overrideConsent = false) => {
-    setErrorMsg(null);
-    setAiLoading(true);
-    try {
-      const res = await parseVoiceWithGeminiFallback({
-        transcript,
-        catalogNames: foods.map((f) => f.name),
-        apiKey: loadByokCredentials().geminiApiKey,
-        consentGranted: overrideConsent || hasAiConsent(),
-      });
-      if (!res.ok) {
-        if (res.requiresConsent) {
-          setConsentOpen(true);
-          return;
-        }
-        setErrorMsg(res.error);
-        return;
-      }
-
-      const normalizedPhrase = res.data.items
-        .map((it) => `${it.grams} g de ${it.foodName}`)
-        .join(' y ');
-      setTranscript(normalizedPhrase);
-      if (res.data.window) {
-        setSelectedWindow(res.data.window);
-        setWindowTouched(true);
-      }
-    } finally {
-      setAiLoading(false);
-    }
-  };
-
   return (
     <div className="space-y-4">
       <section className="rounded-2xl border border-borderSubtle bg-surface p-4">
@@ -189,7 +151,7 @@ export function VoiceKitchenPanel({
           <div>
             <h3 className="text-sm font-bold text-textPrimary">Modo Cocina por Voz</h3>
             <p className="text-[11px] text-accentAction">
-              Costo $0 · Web Speech API (es-CL / es-ES) + parser local sin IA
+              100% En tu Dispositivo · Sin API Keys ni gastos externos
             </p>
           </div>
           <button
@@ -241,7 +203,7 @@ export function VoiceKitchenPanel({
 
       {transcript.trim() === '' ? (
         <div className="rounded-2xl border border-borderSubtle bg-surface p-5 text-center text-xs text-textMuted">
-          Dicta ingredientes y gramos en español para detectarlos al instante sin gastar tokens de IA.
+          Dicta ingredientes y gramos en español para detectarlos al instante usando tu catálogo local.
         </div>
       ) : (
         <section className="space-y-3 rounded-2xl border border-borderSubtle bg-surface p-4">
@@ -300,20 +262,9 @@ export function VoiceKitchenPanel({
               </button>
             </div>
           ) : (
-            <div className="space-y-2 text-xs text-textMuted">
-              <p>No se encontraron coincidencias directas en el catálogo local.</p>
-              {hasGeminiKey && (
-                <button
-                  type="button"
-                  disabled={aiLoading}
-                  onClick={() => void handleGeminiFallback()}
-                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-accentPrimary/50 bg-elevated px-3 text-xs font-semibold text-accentPrimary"
-                >
-                  <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                  {aiLoading ? 'Consultando Gemini...' : 'Intentar con Gemini Flash (BYOK)'}
-                </button>
-              )}
-            </div>
+            <p className="text-xs text-textMuted">
+              No se encontraron coincidencias directas en el catálogo local. Usa nombres similares a tu catálogo (ej. &ldquo;200 g de pechuga de pollo y 150 g de arroz blanco&rdquo;).
+            </p>
           )}
         </section>
       )}
@@ -323,16 +274,6 @@ export function VoiceKitchenPanel({
           {savedNotice}
         </p>
       )}
-
-      <AiConsentModal
-        isOpen={consentOpen}
-        onCancel={() => setConsentOpen(false)}
-        onAccept={() => {
-          grantAiConsent();
-          setConsentOpen(false);
-          void handleGeminiFallback(true);
-        }}
-      />
     </div>
   );
 }

@@ -71,7 +71,8 @@ export function getCurrentHHMM(date: Date = new Date()): string {
 }
 
 /**
- * Idempotently seeds the anonymous factory profile and 22 clean foods on first launch.
+ * Idempotently seeds the anonymous factory profile and 40 clean foods on launch,
+ * adding any missing default catalog items without overwriting existing favorites or custom items.
  * Never injects mock MealEntry or BodyMetric history.
  */
 export async function ensureDatabaseSeeded(dbInstance: GlicoDatabase = db): Promise<void> {
@@ -81,9 +82,14 @@ export async function ensureDatabaseSeeded(dbInstance: GlicoDatabase = db): Prom
       await dbInstance.profile.put(createDefaultUserProfile());
     }
 
-    const foodCount = await dbInstance.foods.count();
-    if (foodCount === 0) {
-      await dbInstance.foods.bulkPut(DEFAULT_CLEAN_FOODS);
+    const existingDefaults = await dbInstance.foods.bulkGet(
+      DEFAULT_CLEAN_FOODS.map((food) => food.id)
+    );
+    const missingFoods = DEFAULT_CLEAN_FOODS.filter(
+      (_food, idx) => existingDefaults[idx] === undefined
+    );
+    if (missingFoods.length > 0) {
+      await dbInstance.foods.bulkAdd(missingFoods);
     }
   });
 }

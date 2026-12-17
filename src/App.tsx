@@ -23,7 +23,7 @@ import { ErrorBoundary } from './components/layout/ErrorBoundary';
 import { OnboardingModal } from './components/common/OnboardingModal';
 import { CreateFoodModal } from './components/meals/CreateFoodModal';
 import { MealModal } from './components/meals/MealModal';
-import { ByokSettingsModal } from './components/settings/ByokSettingsModal';
+import { AppSettingsModal } from './components/settings/AppSettingsModal';
 import { computePeriWorkoutPlan } from './domain/crononutrition';
 import { isDeviceAlertsEnabled, schedulePlanDeviceNotifications } from './services/alerts';
 import { DEFAULT_BLACKLISTED_INGREDIENTS } from './data/defaultBlacklist';
@@ -371,7 +371,6 @@ export function App() {
             onSaveFoodToCatalog={handleSaveFoodToCatalog}
             onSaveAndLogFood={handleSaveAndLogFood}
             onRegisterMeals={handleRegisterMeals}
-            onOpenSettings={() => setSettingsOpen(true)}
             onOpenCreateFood={openCreateFoodModal}
           />
         </ErrorBoundary>
@@ -402,7 +401,6 @@ export function App() {
             }}
             onLoadSuggestedStaples={() => loadSuggestedPantryStaples(foods)}
             onRegisterRecipe={(entries) => registerRecipeWithPantrySync(entries)}
-            onOpenSettings={() => setSettingsOpen(true)}
           />
         </ErrorBoundary>
       )}
@@ -422,7 +420,6 @@ export function App() {
             onChangeSubTab={setTelemetrySubTab}
             onSaveMetric={handleSaveBodyMetric}
             onPurgeAllData={() => purgeAllLocalData()}
-            onOpenSettings={() => setSettingsOpen(true)}
           />
         </ErrorBoundary>
       )}
@@ -433,19 +430,16 @@ export function App() {
           isOpen={mealModalOpen}
           foods={foods}
           pantryItems={pantry}
+          blacklist={blacklist}
           editingEntry={editingEntry}
           initialFoodId={quickFoodId}
           onClose={closeMealModal}
+          onSaveFoodToCatalog={handleSaveFoodToCatalog}
           onRequestCreateFood={(q) => openCreateFoodModal(q)}
           onRequestBarcodeScanner={() => {
             closeMealModal();
             setActiveTab('registry');
             setRegistryMode('scanner');
-          }}
-          onRequestVisionPlate={() => {
-            closeMealModal();
-            setActiveTab('registry');
-            setRegistryMode('vision');
           }}
           onSave={handleSaveMeal}
         />
@@ -470,14 +464,15 @@ export function App() {
             setActiveTab('registry');
             setRegistryMode('scanner');
           }}
-          onOpenSettings={() => setSettingsOpen(true)}
         />
       )}
 
       {settingsOpen && (
-        <ByokSettingsModal
+        <AppSettingsModal
           isOpen={settingsOpen}
+          profile={profile}
           blacklist={blacklist}
+          onSaveProfile={handleCompleteOnboarding}
           onUpdateBlacklist={handleUpdateBlacklist}
           onClose={() => setSettingsOpen(false)}
         />

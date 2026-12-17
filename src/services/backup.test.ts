@@ -1,20 +1,13 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ensureDatabaseSeeded, GlicoDatabase } from '../db/database';
-import { saveByokCredentials } from './credentials';
 import { exportBackupJson, importBackupJson } from './backup';
 
-describe('JSON Backup & Restore (Zero BYOK leakage + Zod)', () => {
+describe('JSON Backup & Restore (Zod validated, zero secrets)', () => {
   beforeEach(() => {
     window.localStorage.clear();
   });
 
-  it('excludes BYOK credentials from exported JSON and restores cleanly into Dexie', async () => {
-    saveByokCredentials({
-      geminiApiKey: 'test-secret-gemini-fixture',
-      supabaseUrl: 'https://example.supabase.co',
-      supabaseAnonKey: 'test-secret-anon-fixture',
-    });
-
+  it('exports local IndexedDB snapshot and restores cleanly into Dexie', async () => {
     const srcDb = new GlicoDatabase(`GlicoBackupSrc_${Date.now()}`);
     await ensureDatabaseSeeded(srcDb);
     await srcDb.bodyMetrics.put({
@@ -28,15 +21,11 @@ describe('JSON Backup & Restore (Zero BYOK leakage + Zod)', () => {
 
     const jsonText = await exportBackupJson(srcDb);
 
-    expect(jsonText).not.toContain('test-secret-gemini-fixture');
-    expect(jsonText).not.toContain('test-secret-anon-fixture');
-    expect(jsonText).not.toContain('example.supabase.co');
-
     const destDb = new GlicoDatabase(`GlicoBackupDest_${Date.now()}`);
     const importRes = await importBackupJson(jsonText, destDb);
     expect(importRes.ok).toBe(true);
     if (importRes.ok) {
-      expect(importRes.counts.foods).toBe(22);
+      expect(importRes.counts.foods).toBe(40);
       expect(importRes.counts.bodyMetrics).toBe(1);
     }
 

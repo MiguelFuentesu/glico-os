@@ -224,67 +224,48 @@ export const barcodeSchema = z
   .trim()
   .regex(/^\d{8,14}$/, 'Código de barras inválido (8 a 14 dígitos numéricos).');
 
-export const geminiVisionItemSchema = z.object({
+export const openFoodFactsSearchItemSchema = z.object({
+  code: z.string().optional(),
+  product_name: z.string().transform(sanitizeExternalText).optional(),
+  brands: z.string().transform(sanitizeExternalText).optional(),
+  ingredients_text: z.string().transform(sanitizeExternalText).optional(),
+  nutriments: openFoodFactsNutrimentsSchema.optional(),
+});
+
+export const openFoodFactsSearchResponseSchema = z.object({
+  products: z.array(openFoodFactsSearchItemSchema).default([]),
+});
+
+export const profileSettingsFormSchema = z.object({
   name: z
     .string()
     .transform(sanitizeExternalText)
-    .pipe(z.string().min(1, 'Nombre requerido').max(120)),
-  estimatedGrams: z.coerce.number().min(1).max(3000),
-  calories: z.coerce.number().min(0).max(5000),
-  protein: z.coerce.number().min(0).max(500),
-  carbs: z.coerce.number().min(0).max(500),
-  fats: z.coerce.number().min(0).max(500),
-  confidence: z.coerce.number().min(0).max(1).catch(0.5),
-});
-
-export const geminiVisionResponseSchema = z.object({
-  items: z.array(geminiVisionItemSchema).min(1).max(20),
-  notes: z.string().transform(sanitizeExternalText).optional(),
-});
-
-export const geminiVoiceFallbackSchema = z.object({
-  window: mealWindowSchema.nullable().catch(null),
-  items: z
-    .array(
-      z.object({
-        foodName: z.string().transform(sanitizeExternalText).pipe(z.string().min(1).max(120)),
-        grams: z.coerce.number().min(1).max(3000),
-      })
-    )
-    .min(1)
-    .max(15),
-});
-
-export const byokCredentialsSchema = z.object({
-  geminiApiKey: z.string().trim().max(256).optional().default(''),
-  supabaseUrl: z
-    .string()
-    .trim()
-    .refine(
-      (v) => v === '' || /^https:\/\/[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/.test(v),
-      'SUPABASE_URL debe comenzar con https://'
-    )
-    .optional()
-    .default(''),
-  supabaseAnonKey: z.string().trim().max(512).optional().default(''),
-});
-
-export const geminiNutritionLabelSchema = z.object({
-  name: z
-    .string()
-    .transform(sanitizeExternalText)
-    .pipe(z.string().min(1, 'Nombre requerido').max(120)),
-  brand: z.string().transform(sanitizeExternalText).optional(),
-  aisle: aisleCategorySchema.catch('OTROS'),
-  caloriesPer100g: z.coerce.number().min(0).max(1000),
-  proteinPer100g: z.coerce.number().min(0).max(100),
-  carbsPer100g: z.coerce.number().min(0).max(100),
-  fatsPer100g: z.coerce.number().min(0).max(100),
-  fiberPer100g: z.coerce.number().min(0).max(100).optional(),
-  sugarsPer100g: z.coerce.number().min(0).max(100).optional(),
-  servingSizeGrams: z.coerce.number().min(1).max(5000).optional(),
-  ingredientsText: z.string().transform(sanitizeExternalText).optional(),
-  confidence: z.coerce.number().min(0).max(1).catch(0.6),
+    .pipe(z.string().min(1, 'Ingresa un alias local').max(60)),
+  weightKg: z.coerce.number().min(30).max(260),
+  heightCm: z.coerce.number().min(110).max(240),
+  waistCm: z.coerce.number().min(45).max(200).optional(),
+  visceralFatLevel: z.coerce.number().int().min(1).max(30).optional(),
+  bodyFatPercent: z.coerce.number().min(3).max(65).optional(),
+  wakeTime: timeHHMMSchema,
+  defaultWorkoutTime: timeHHMMSchema,
+  workoutDurationMin: z.coerce.number().int().min(15).max(240),
+  sleepTime: timeHHMMSchema,
+  trainingTargets: z.object({
+    calories: z.coerce.number().min(800).max(6000),
+    protein: z.coerce.number().min(30).max(400),
+    carbs: z.coerce.number().min(0).max(900),
+    fats: z.coerce.number().min(15).max(300),
+    stepsTarget: z.coerce.number().min(0).max(50000),
+    cardioZone2Minutes: z.coerce.number().min(0).max(300),
+  }),
+  restTargets: z.object({
+    calories: z.coerce.number().min(800).max(6000),
+    protein: z.coerce.number().min(30).max(400),
+    carbs: z.coerce.number().min(0).max(900),
+    fats: z.coerce.number().min(15).max(300),
+    stepsTarget: z.coerce.number().min(0).max(50000),
+    cardioZone2Minutes: z.coerce.number().min(0).max(300),
+  }),
 });
 
 export const customFoodFormSchema = z.object({
@@ -310,32 +291,6 @@ export const pantryItemFormSchema = z.object({
   initialStockGrams: z.coerce.number().min(1, 'Referencia mínima 1 g').max(50000),
   lowStockThresholdPercent: z.coerce.number().min(5).max(50).default(20),
   autoAddToShoppingList: z.boolean().default(true),
-});
-
-export const geminiChefRecipeSchema = z.object({
-  title: z.string().transform(sanitizeExternalText).pipe(z.string().min(1).max(120)),
-  prepMinutes: z.coerce.number().int().min(1).max(60),
-  ingredients: z
-    .array(
-      z.object({
-        foodId: z.string().optional(),
-        foodName: z.string().transform(sanitizeExternalText).pipe(z.string().min(1).max(120)),
-        grams: z.coerce.number().min(1).max(2000),
-      })
-    )
-    .min(1)
-    .max(12),
-  macros: z.object({
-    calories: z.coerce.number().min(0).max(5000),
-    protein: z.coerce.number().min(0).max(300),
-    carbs: z.coerce.number().min(0).max(500),
-    fats: z.coerce.number().min(0).max(200),
-  }),
-  steps: z.array(z.string().transform(sanitizeExternalText).pipe(z.string().min(1).max(300))).min(1).max(8),
-});
-
-export const geminiChefResponseSchema = z.object({
-  recipes: z.array(geminiChefRecipeSchema).min(1).max(2),
 });
 
 

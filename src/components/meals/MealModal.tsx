@@ -1,8 +1,10 @@
 import { useMemo, useState, type FormEvent } from 'react';
-import { Camera, Plus, QrCode, Search, Star, X } from 'lucide-react';
+import { Globe, Plus, QrCode, Search, Star, X } from 'lucide-react';
+import { OFF_ODBL_ATTRIBUTION } from '../../data/defaultPresets';
 import { filterCatalogFoods, resolveSelectedFood } from '../../domain/foodSearch';
 import { calculateMacrosForGrams } from '../../domain/macros';
 import { getCurrentHHMM } from '../../db/database';
+import { searchProductsByText } from '../../services/openFoodFacts';
 import { mealEntryFormSchema } from '../../types/schemas';
 import type { FoodItem, MealEntry, MealWindow, PantryItem } from '../../types/core';
 
@@ -10,12 +12,13 @@ interface MealModalProps {
   isOpen: boolean;
   foods: FoodItem[];
   pantryItems?: PantryItem[];
+  blacklist?: string[];
   editingEntry: MealEntry | null;
   initialFoodId?: string;
   onClose: () => void;
+  onSaveFoodToCatalog?: (food: FoodItem) => Promise<void>;
   onRequestCreateFood?: (initialQuery: string) => void;
   onRequestBarcodeScanner?: () => void;
-  onRequestVisionPlate?: () => void;
   onSave: (payload: {
     id?: string;
     food: FoodItem;
@@ -40,12 +43,13 @@ export function MealModal({
   isOpen,
   foods,
   pantryItems = [],
+  blacklist = [],
   editingEntry,
   initialFoodId,
   onClose,
+  onSaveFoodToCatalog,
   onRequestCreateFood,
   onRequestBarcodeScanner,
-  onRequestVisionPlate,
   onSave,
 }: MealModalProps) {
   const [search, setSearch] = useState('');
@@ -63,6 +67,10 @@ export function MealModal({
   );
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+
+  const [offSearching, setOffSearching] = useState(false);
+  const [offError, setOffError] = useState<string | null>(null);
+  const [offResults, setOffResults] = useState<FoodItem[]>([]);
 
   const filteredFoods = useMemo(
     () => filterCatalogFoods(foods, { query: search, onlyFavorites }),
@@ -90,13 +98,44 @@ export function MealModal({
 
   const trimmedQuery = search.trim();
 
+  const handleOnlineSearch = async () => {
+    setOffError(null);
+    setOffResults([]);
+    setOffSearching(true);
+    try {
+      const res = await searchProductsByText(trimmedQuery, blacklist);
+      if (!res.ok) {
+        setOffError(res.error);
+        return;
+      }
+      if (res.items.length === 0) {
+        setOffError(
+          `Sin resultados online para "${trimmedQuery}". Usa Foto Etiqueta o ingreso manual.`
+        );
+        return;
+      }
+      setOffResults(res.items.map((item) => item.food));
+    } finally {
+      setOffSearching(false);
+    }
+  };
+
+  const handleSelectOnlineFood = async (food: FoodItem) => {
+    if (onSaveFoodToCatalog) {
+      await onSaveFoodToCatalog(food);
+    }
+    setOffResults([]);
+    setSearch('');
+    setFoodId(food.id);
+  };
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
 
     if (!selectedFood) {
       setErrorMsg(
-        'Ningún alimento coincide con tu búsqueda. Crea el alimento, escanea su código o ajusta el filtro.'
+        'Ningún alimento coincide con tu búsqueda. Búscalo gratis en Open Food Facts, escanea su etiqueta o créalo.'
       );
       return;
     }
@@ -166,7 +205,11 @@ export function MealModal({
                   enterKeyHint="search"
                   placeholder="Buscar alimento en catálogo..."
                   value={search}
-                  onChange={(e) => setSearch(e.target.value)}
+                  onChange={(e) => {
+                    setSearch(e.target.value);
+                    setOffResults([]);
+                    setOffError(null);
+                  }}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') {
                       e.preventDefault();
@@ -204,16 +247,15 @@ export function MealModal({
                   <span>Barras / QR</span>
                 </button>
               )}
-              {onRequestVisionPlate && (
-                <button
-                  type="button"
-                  onClick={onRequestVisionPlate}
-                  className="cockpit-transition inline-flex min-h-[40px] items-center justify-center gap-1 rounded-xl border border-borderSubtle bg-elevated px-2 text-[11px] font-semibold text-accentPrimary hover:border-accentPrimary/60"
-                >
-                  <Camera className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  <span>Foto Plato</span>
-                </button>
-              )}
+              <button
+                type="button"
+                disabled={offSearching || trimmedQuery.length < 2}
+                onClick={() => void handleOnlineSearch()}
+                className="cockpit-transition inline-flex min-h-[40px] items-center justify-center gap-1 rounded-xl border border-borderSubtle bg-elevated px-2 text-[11px] font-semibold text-accentPrimary hover:border-accentPrimary/60 disabled:opacity-50"
+              >
+                <Globe className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>{offSearching ? 'Buscando...' : 'Buscar Online'}</span>
+              </button>
               {onRequestCreateFood && (
                 <button
                   type="button"
@@ -226,10 +268,60 @@ export function MealModal({
               )}
             </div>
 
+            {offError && (
+              <p className="rounded-xl border border-borderSubtle bg-elevated/70 p-2.5 text-[11px] text-textMuted">
+                {offError}
+              </p>
+            )}
+
+            {offResults.length > 0 && (
+              <div className="space-y-2 rounded-xl border border-protein/40 bg-elevated/60 p-2.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-bold text-protein">
+                    Open Food Facts ({offResults.length})
+                  </span>
+                  <span className="text-[10px] text-textMuted">Toca para agregar y usar</span>
+                </div>
+                <div className="max-h-40 space-y-1.5 overflow-y-auto">
+                  {offResults.map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => void handleSelectOnlineFood(item)}
+                      className="flex min-h-[44px] w-full items-center justify-between gap-2 rounded-lg border border-borderSubtle bg-canvas px-2.5 py-2 text-left hover:border-protein"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-xs font-semibold text-textPrimary">
+                          {item.name} {item.brand ? `· ${item.brand}` : ''}
+                        </p>
+                        <p className="tabular-nums font-mono text-[10px] text-textMuted">
+                          100g: {item.macrosPer100g.calories} kcal · {item.macrosPer100g.protein}P{' '}
+                          {item.macrosPer100g.carbs}C {item.macrosPer100g.fats}G
+                        </p>
+                      </div>
+                      <span
+                        className={[
+                          'shrink-0 rounded-md bg-elevated px-1.5 py-0.5 text-[10px] font-bold',
+                          item.auditStatus === 'TOXIC'
+                            ? 'text-alert'
+                            : item.auditStatus === 'WARNING'
+                              ? 'text-accentPrimary'
+                              : 'text-accentAction',
+                        ].join(' ')}
+                      >
+                        {item.auditStatus}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+                <p className="text-[10px] text-textMuted">{OFF_ODBL_ATTRIBUTION}</p>
+              </div>
+            )}
+
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-medium text-textMuted">
-                  Coincidencias ({filteredFoods.length})
+                  Coincidencias locales ({filteredFoods.length})
                 </span>
                 {selectedFood && (
                   <span className="truncate pl-2 text-xs font-semibold text-accentPrimary">
@@ -245,20 +337,33 @@ export function MealModal({
                     {trimmedQuery ? `"${trimmedQuery}"` : 'ese alimento'} en tu catálogo local.
                   </p>
                   <p className="text-[11px] text-textMuted">
-                    Puedes crear el alimento sacando foto a su etiqueta nutricional, escanear su código de barras o identificar tu plato por foto.
+                    Búscalo gratis en Open Food Facts (sin API Keys), escanea su etiqueta nutricional o créalo manualmente.
                   </p>
                   <div className="grid grid-cols-1 gap-2 pt-1">
-                    {onRequestCreateFood && (
+                    {trimmedQuery.length >= 2 && (
                       <button
                         type="button"
-                        onClick={() => onRequestCreateFood(trimmedQuery)}
-                        className="cockpit-transition inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl bg-accentPrimary px-3 text-xs font-bold text-canvas hover:brightness-110"
+                        disabled={offSearching}
+                        onClick={() => void handleOnlineSearch()}
+                        className="cockpit-transition inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl bg-accentPrimary px-3 text-xs font-bold text-canvas hover:brightness-110 disabled:opacity-60"
                       >
-                        <Plus className="h-4 w-4" aria-hidden="true" />
-                        Crear {trimmedQuery ? `"${trimmedQuery}"` : 'Nuevo Alimento'} (Foto Etiqueta / Manual)
+                        <Globe className="h-4 w-4" aria-hidden="true" />
+                        {offSearching
+                          ? 'Buscando en Open Food Facts...'
+                          : `Buscar "${trimmedQuery}" Online (Gratis)`}
                       </button>
                     )}
                     <div className="grid grid-cols-2 gap-2">
+                      {onRequestCreateFood && (
+                        <button
+                          type="button"
+                          onClick={() => onRequestCreateFood(trimmedQuery)}
+                          className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-accentAction/40 bg-canvas px-2 text-xs font-semibold text-accentAction"
+                        >
+                          <Plus className="h-4 w-4" aria-hidden="true" />
+                          Crear / Etiqueta
+                        </button>
+                      )}
                       {onRequestBarcodeScanner && (
                         <button
                           type="button"
@@ -267,16 +372,6 @@ export function MealModal({
                         >
                           <QrCode className="h-4 w-4" aria-hidden="true" />
                           Código Barras/QR
-                        </button>
-                      )}
-                      {onRequestVisionPlate && (
-                        <button
-                          type="button"
-                          onClick={onRequestVisionPlate}
-                          className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-borderSubtle bg-canvas px-2 text-xs font-semibold text-textPrimary"
-                        >
-                          <Camera className="h-4 w-4 text-accentPrimary" aria-hidden="true" />
-                          Identificar Foto
                         </button>
                       )}
                     </div>

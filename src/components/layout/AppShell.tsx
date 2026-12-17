@@ -43,7 +43,7 @@ export function AppShell({
             <button
               type="button"
               onClick={onOpenSettings}
-              aria-label="Abrir ajustes BYOK y lista negra"
+              aria-label="Abrir ajustes de perfil, metas y lista negra"
               className="cockpit-transition flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-borderSubtle bg-surface text-textMuted hover:border-accentPrimary/50 hover:text-textPrimary"
             >
               <Settings className="h-4 w-4" aria-hidden="true" />

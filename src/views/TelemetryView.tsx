@@ -23,7 +23,6 @@ interface TelemetryViewProps {
   onChangeSubTab?: (tab: TelemetryTabMode) => void;
   onSaveMetric: (metric: BodyMetric) => Promise<void>;
   onPurgeAllData: () => Promise<void>;
-  onOpenSettings: () => void;
 }
 
 export function TelemetryView({
@@ -39,7 +38,6 @@ export function TelemetryView({
   onChangeSubTab,
   onSaveMetric,
   onPurgeAllData,
-  onOpenSettings,
 }: TelemetryViewProps) {
   const [internalSubTab, setInternalSubTab] = useState<TelemetryTabMode>('metrics');
   const subTab = controlledSubTab ?? internalSubTab;
@@ -141,7 +139,6 @@ export function TelemetryView({
               <RemindersPanel
                 todayKey={todayKey}
                 plan={todayPlan}
-                onOpenSettings={onOpenSettings}
               />
             </ErrorBoundary>
           )}
@@ -151,7 +148,6 @@ export function TelemetryView({
               <BackupPrivacyPanel
                 todayKey={todayKey}
                 onPurgeAllData={onPurgeAllData}
-                onOpenSettings={onOpenSettings}
               />
             </ErrorBoundary>
           )}

@@ -3,9 +3,9 @@ import { DEFAULT_CLEAN_FOODS } from '../data/defaultFoods';
 import { DEFAULT_BLACKLISTED_INGREDIENTS } from '../data/defaultBlacklist';
 import { ensureDatabaseSeeded, GlicoDatabase } from './database';
 
-describe('Dexie v1 seed & privacy integrity', () => {
-  it('contains exactly 22 CLEAN foods with valid aisles and non-negative macros', () => {
-    expect(DEFAULT_CLEAN_FOODS).toHaveLength(22);
+describe('Dexie v2 seed & privacy integrity', () => {
+  it('contains 40 CLEAN foods with valid aisles and non-negative macros', () => {
+    expect(DEFAULT_CLEAN_FOODS).toHaveLength(40);
     for (const food of DEFAULT_CLEAN_FOODS) {
       expect(food.auditStatus).toBe('CLEAN');
       expect(food.isCustom).toBe(false);
@@ -27,7 +27,7 @@ describe('Dexie v1 seed & privacy integrity', () => {
     const mealsCount = await testDb.meals.count();
     const metricsCount = await testDb.bodyMetrics.count();
 
-    expect(foods).toHaveLength(22);
+    expect(foods).toHaveLength(40);
     expect(profile).toBeDefined();
     expect(profile?.noSaMdAccepted).toBe(false);
     expect(profile?.targets.TRAINING.calories).toBe(1960);
