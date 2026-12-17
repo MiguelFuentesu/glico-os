@@ -1,8 +1,8 @@
 # STATE.md — Única Fuente de Verdad (GLICO OS v2.0)
 
 **Última actualización:** 2026-12-17
-**Repositorio:** `C:\dev\glico-os` (público en GitHub Pages; rama `main`)
-**Estado Actual:** **Fase 2: Ojo Biónico (BYOK, Escáner OFF v2, Auditoría Anti-Basura, Visión IA y Voz) — COMPLETADA** (9 archivos / 32 tests PASS, `tsc --noEmit` PASS, `qa:static` PASS, `build` PWA PASS, auditado en navegador; lista para Fase 3).
+**Repositorio:** `C:\dev\glico-os` (público: `https://github.com/MiguelFuentesu/glico-os`; rama `main`)
+**Estado Actual:** **Fase 4 & Empaquetado Android Capacitor (`com.glicoos.app`) — COMPLETADAS** (17 archivos / 52 tests PASS, `tsc --noEmit` PASS, `qa:static` PASS, `build` PWA PASS, `cap sync android` PASS, auditado en navegador).
 
 ---
 
@@ -12,9 +12,9 @@
 | :--- | :--- | :--- | :--- |
 | **Fase 0** | Ingesta y sanitización de docs (`01`–`03`), Context & Harness (`AGENTS.md`, `.agents/`, `STATE.md`, `scripts/qa-check.mjs`), reconciliación normativa y Plan Fase 1 | **COMPLETADA** | Ver árbol en `C:\dev\glico-os`; MCPs `serena` (`2.1.0`) y `context7` (`4.9.14`) validados vía stdio JSON-RPC |
 | **Fase 1** | Scaffolding Vite/React/TS/Tailwind/PWA, CI/CD GitHub Pages, CSP + Tokens 60-30-10, Dexie `v1` + Seed 22 alimentos, Onboarding No-SaMD, Layout 375px, Módulo 1 (Cockpit + Esponja SVG) y Módulo 2 (Crononutrición pura) + Vitest | **COMPLETADA** | `tsc --noEmit` PASS; 16/16 tests iniciales PASS; `qa:static` PASS; build PWA PASS |
-| **Fase 2** | Configuración BYOK (`localStorage`), Escáner `html5-qrcode` + Open Food Facts v2 (Zod + ODbL), Auditor Anti-Basura, Modal Opt-In + Gemini 2.5 Flash Vision, Modo Cocina por Voz (`es-CL`/`es-ES`) | **COMPLETADA** | `tsc --noEmit` PASS; `npm test` 9 archivos / 32 tests PASS; `npm run qa:static` PASS (0 violaciones); `npm run build` PASS; auditoría navegador OK (`Voz` `$0` + `Ajustes BYOK` + `Escáner` + `Foto IA`) |
-| **Fase 3** | Despensa Viva (descuento transaccional Dexie, alerta `<20%`), Lista de Compras Predictiva por pasillos, Chef Algorítmico "Tetris de Macros" (Gemini Flash + Fallback Heurístico Offline) | **PENDIENTE** | Lista para iniciar |
-| **Fase 4** | Telemetría `Recharts` (Tufte 375px, carbos peri-entreno vs. fatiga, media móvil 14 días), exportación `.ics`, Web Notifications, Telegram webhook opcional, Backup/Restore JSON (Zod, sin BYOK), Supabase opcional, Auditoría Final 375px | **PENDIENTE** | Depende de Fase 3 |
+| **Fase 2** | Configuración BYOK (`localStorage`), Escáner `html5-qrcode` + Open Food Facts v2 (Zod + ODbL), Auditor Anti-Basura, Modal Opt-In + Gemini 2.5 Flash Vision, Modo Cocina por Voz (`es-CL`/`es-ES`) | **COMPLETADA** | `tsc --noEmit` PASS; 32/32 tests PASS; `qa:static` PASS; desplegado en GitHub Pages |
+| **Fase 3** | Despensa Viva (descuento transaccional Dexie, alerta `<=20%`), Lista de Compras Predictiva por pasillos, Chef Algorítmico "Tetris de Macros" (Gemini Flash + Motor Heurístico Offline `$0`) + Dexie `v2` | **COMPLETADA** | `tsc --noEmit` PASS; 44/44 tests PASS; `qa:static` PASS; auditoría navegador OK |
+| **Fase 4** | Telemetría `Recharts` (Tufte 375px, carbos peri-entreno vs. fatiga, media móvil 14 días), exportación `.ics`, Web Notifications, Telegram webhook opcional, Backup/Restore JSON (Zod, sin BYOK), Supabase opcional + **Capacitor Android `.apk` / `.aab`** | **COMPLETADA** | `tsc --noEmit` PASS; `npm test` 17 archivos / 52 tests PASS; `npm run qa:static` PASS (0 violaciones); `npm run build` & `npx cap sync android` PASS; auditoría navegador OK (`Telemetría` + `.ics` + `Recharts` SVG) |
 
 ---
 
@@ -53,6 +53,12 @@ Precedencia normativa estricta aplicada en todo el repositorio: **`03_DESIGN_SEC
 - **ADR-009 — CSP en Hosting Estático GitHub Pages:**
   `index.html` incluirá la etiqueta `<meta http-equiv="Content-Security-Policy">` exacta del Doc 03. Se documenta que los navegadores ignoran `frame-ancestors` dentro de `<meta>` en sitios estáticos sin cabeceras HTTP personalizadas, manteniendo la directiva por trazabilidad normativa y evitando `<iframe>` propios.
 
+- **ADR-010 — Migración Dexie `v1 → v2` (`pantry.foodName`):**
+  La auditoría en navegador real de Fase 3 detectó `SchemaError: KeyPath foodName on object store pantry is not indexed` sobre bases `v1` preexistentes. Siguiendo `.agents/skills/dexie-migration/SKILL.md`, se mantuvo intacto `version(1)` y se añadió `version(2)` indexando `foodName` en `pantry` con `.upgrade()` idempotente, verificado mediante test `v1 → v2` en `src/db/pantryTransactions.test.ts` y recarga limpia en navegador.
+
+- **ADR-011 — Empaquetado Formal Android con Capacitor (`com.glicoos.app`):**
+  Para cumplir con instalación formal en Android y publicación futura en Google Play Store sin duplicar código base, se integró `@capacitor/android` (`com.glicoos.app`, `webDir: 'dist'`) con permisos nativos (`CAMERA`, `RECORD_AUDIO`, `POST_NOTIFICATIONS`) e íconos OLED en `android/app/src/main/res/mipmap-*`, compilando automáticamente `app-debug.apk` y `app-release.aab` en `.github/workflows/android-apk.yml`.
+
 ---
 
 ## 3. Matriz de Cumplimiento QA-01 a QA-08
@@ -60,37 +66,34 @@ Precedencia normativa estricta aplicada en todo el repositorio: **`03_DESIGN_SEC
 | Gate | Categoría | Estado | Evidencia / Método de Verificación |
 | :--- | :--- | :--- | :--- |
 | **QA-01** | Integridad de Tipos (`tsc --noEmit`) | `PASS` | `npx tsc --noEmit` salió con código `0` (strict: true, sin `any`/`@ts-ignore`) |
-| **QA-02** | Sistema Visual 60-30-10 (sin `#000000`/`#FFFFFF`) | `PASS` | `npm run qa:static` (0 violaciones en `index.html`/`src/`); captura visual confirmada (`#0B0F17`, `#121826`, `#1B2436`, `#F59E0B`, `#38BDF8`, `#C084FC`, `#10B981`). Nota: en el CSS compilado solo aparece `--tw-ring-offset-color: #fff` propio de Tailwind preflight; `getComputedStyle` en navegador no ejecutable en sandbox |
+| **QA-02** | Sistema Visual 60-30-10 (sin `#000000`/`#FFFFFF`) | `PASS` | `npm run qa:static` (0 violaciones en `index.html`/`src/`); `ic_launcher_background.xml` corregido a `#0B0F17`; colores Tufte/Recharts alineados (`#F59E0B`, `#10B981`, `#38BDF8`, `#94A3B8`, `rgba(16, 185, 129, 0.12)`) |
 | **QA-03** | Accesibilidad WCAG (AA/AAA + `prefers-reduced-motion`) | `PASS` | `@media (prefers-reduced-motion: reduce)` en `src/index.css`; `#F1F5F9` sobre `#0B0F17`/`#121826` y `text-canvas` (`#0B0F17`) sobre CTAs `#F59E0B`/`#10B981` |
-| **QA-04** | Tipografía Tabular (`JetBrains Mono` + `tabular-nums`) | `PASS` | `npm run qa:static` verificó `tabular-nums` en `src/index.css`; 26 elementos `.tabular-nums` detectados en Cockpit DOM |
-| **QA-05** | Seguridad AppSec (Zod `safeParse` + Error Boundaries + sin XSS) | `PASS` | `schemas.test.ts` (5), `openFoodFacts.test.ts` (3), `geminiVision.test.ts` (3) con payloads corruptos/XSS/alucinados; `x-goog-api-key` en header (no en URL); `ErrorBoundary` por vista y sub-módulo; `qa:static` 0 sinks XSS |
-| **QA-06** | Privacidad & BYOK (cero claves en consola/exportación/repo) | `PASS` | `credentials.test.ts` (2) + `ByokSettingsModal` (`type="password"`); modal `AiConsentModal` opt-in; 0 PII / 0 secretos en repo (`Select-String` 0 matches); Dexie `UserProfile` sin secretos |
-| **QA-07** | Resiliencia de UI (Empty + Skeleton + Error Boundary) | `PASS` | `ViewStateWrapper` + `ErrorBoundary` en las 4 vistas y en Escáner, Foto IA y Voz (estados vacío, carga, red offline y reintento manual) |
-| **QA-08** | Ergonomía Móvil (`375x812px`, `overflow-x`, tap `>=44px`, Tufte) | `PASS (con nota de entorno)` | 5 botones `BottomNav` (`52x48` a `91x52.5 px`) y 4 tabs `Registro` (`96x44 px`) cumplen `>=44x44px`; `mainMaxChildWidth: 416`, `overflowChildrenOutsideMain: []`. Limitación de `webview_browser`: panel exterior a `1108px` con `main` en `448px` (`max-w-md`) y sin `page.evaluate()` |
+| **QA-04** | Tipografía Tabular (`JetBrains Mono` + `tabular-nums`) | `PASS` | `npm run qa:static` verificó `tabular-nums` en `src/index.css`; ejes Recharts en `JetBrains Mono`; métricas clínicas con `tabular-nums` |
+| **QA-05** | Seguridad AppSec (Zod `safeParse` + Error Boundaries + sin XSS) | `PASS` | 17 archivos / 52 tests Vitest PASS (`telemetry`, `calendarIcs`, `backup`, `supabaseSync`, etc.); `ErrorBoundary` por vista y sub-panel; `qa:static` 0 sinks XSS |
+| **QA-06** | Privacidad & BYOK (cero claves en consola/exportación/repo) | `PASS` | `backup.test.ts` verifica exclusión total de claves BYOK en `.json` exportado; `0` PII en código/docs |
+| **QA-07** | Resiliencia de UI (Empty + Skeleton + Error Boundary) | `PASS` | `ViewStateWrapper` + `ErrorBoundary` en las 4 vistas y en `Métricas`, `Alertas` y `Datos` |
+| **QA-08** | Ergonomía Móvil (`375x812px`, `overflow-x`, tap `>=44px`, Tufte) | `PASS (con nota de entorno)` | `BottomNav` (`>=44px`), `.ics` Cockpit (`66.41x44 px`), 3 tabs `Telemetría` (`100.67x44 px`), botones `Alertas` (`309x44 px`) y `Datos` (`187x44 px`); gráfico Recharts SVG (`294x176 px`) en `375x812`. Limitación `webview_browser`: panel exterior a `1108px` y sin `page.evaluate()` |
 
 ---
 
 ## 4. Bloqueos Abiertos y Notas de Entorno
 
-- **Bloqueos abiertos:** Ninguno técnico. Fase 2 completada y lista para iniciar **Fase 3** tras aprobación del usuario.
-- **Nota de entorno local (Windows PowerShell):** `ExecutionPolicy` para `CurrentUser` configurada en `RemoteSigned` (`npm` y `npx` funcionan directamente; Node local `v26.2.0`; CI en GitHub Actions usará Ubuntu + Node 20). En `src/test/setup.ts` se incluye polyfill seguro de `localStorage` cuando Node 26 no recibe `--localstorage-file`.
-- **MCPs & Herramientas Locales (\$0):** `uv` (`0.13.17`), `serena-agent` (`2.1.0` inicializado con backend `LSP`, contexto `antigravity` y `--project-from-cwd`), y `context7` (`cmd.exe /c npx -y @upstash/context7-mcp@latest`, `4.9.14`) validados vía handshake stdio JSON-RPC en `~/.gemini/config/mcp_config.json` (respaldo en `mcp_config.json.bak`).
+- **Bloqueos abiertos:** Ninguno. Los 6 módulos de GLICO OS v2.0 + empaquetado Capacitor Android están completados. Para publicar el `.aab` en Google Play Store solo se requiere crear el keystore de firma propio del desarrollador y cuenta de Google Play Console.
+- **Nota de entorno local (Windows PowerShell):** `ExecutionPolicy` para `CurrentUser` configurada en `RemoteSigned`; Node local `v26.2.0`; CI en GitHub Actions usa Ubuntu + Node 20 + Java 17 (Temurin) para Android Gradle.
 
 ---
 
 ## 5. Próximo Paso Exacto
 
-Iniciar **Fase 3: Despensa Viva, Lista de Compras Predictiva y Chef Algorítmico "Tetris de Macros"**:
-1. Transacción Dexie.js para descuento automático en `PantryItem` al registrar `MealEntry` con `deductedFromPantry: true` (y UI de gestión de inventario en gramos).
-2. Alerta de stock crítico (`<= 20%`) y promoción automática a **Lista de Compras Predictiva** agrupada por `AisleCategory` con reposición semanal.
-3. **Chef Algorítmico "Tetris de Macros"**: cálculo de brecha restante (`remainingProtein`, `remainingCarbs`, `remainingFats`) + contexto peri-entreno, generador **heurístico determinista offline (\$0)** + opción **Gemini 2.5 Flash (BYOK con opt-in)**.
+- Instalar `GLICO-OS-v2.0.apk` desde GitHub Releases (`v2.0-android`) en tu teléfono Android.
+- *(Opcional futuro)* Generar keystore de firma (`keytool`) y configurar Secrets en GitHub (`ANDROID_KEYSTORE_BASE64`, etc.) si deseas firmar automáticamente el `.aab` para Google Play Console.
 
 ---
 
 ## 6. Bloque de Reanudación de Sesión
 
 ```text
-Lee @STATE.md, @AGENTS.md, @docs/01_PRD.md y @docs/03_DESIGN_SECURITY_COMPLIANCE.md en C:\dev\glico-os.
-Las Fases 1 y 2 están completadas y validadas (32/32 tests, tsc, qa:static, build PWA).
-Planifica e implementa la Fase 3 (Despensa Viva transaccional, Lista de Compras Predictiva por pasillos y Chef Algorítmico Tetris de Macros con Fallback Heurístico Offline + Gemini Flash BYOK), verificando QA-01..QA-08 al cierre.
+Lee @STATE.md, @AGENTS.md y @docs/03_DESIGN_SECURITY_COMPLIANCE.md en C:\dev\glico-os.
+Las Fases 0, 1, 2, 3 y 4 + empaquetado Capacitor Android (com.glicoos.app) están completadas (52/52 tests, tsc, qa:static, build PWA, cap sync android).
+Si el usuario solicita firma de Play Store (.aab firmado), mejoras de UX o nuevas funciones v2.1, parte desde este estado validado.
 ```

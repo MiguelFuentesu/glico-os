@@ -28,6 +28,30 @@ export class GlicoDatabase extends Dexie {
       pantry: 'id, foodId, aisle',
       bodyMetrics: 'id, date',
     });
+
+    this.version(2)
+      .stores({
+        profile: 'id',
+        foods: 'id, barcode, name, aisle, auditStatus, isFavorite',
+        meals: 'id, date, foodId, window, [date+window]',
+        dailyLogs: 'date, dayType',
+        pantry: 'id, foodId, foodName, aisle',
+        bodyMetrics: 'id, date',
+      })
+      .upgrade(async (tx) => {
+        // Idempotent normalization ensuring every pantry record has valid defaults
+        await tx
+          .table('pantry')
+          .toCollection()
+          .modify((item: Partial<PantryItem>) => {
+            if (typeof item.lowStockThresholdPercent !== 'number') {
+              item.lowStockThresholdPercent = 20;
+            }
+            if (typeof item.autoAddToShoppingList !== 'boolean') {
+              item.autoAddToShoppingList = true;
+            }
+          });
+      });
   }
 }
 

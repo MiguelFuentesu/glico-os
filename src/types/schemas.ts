@@ -154,12 +154,69 @@ export const dailyLogSchema = z.object({
   updatedAt: z.string().min(1),
 });
 
+export const bodyMetricFormSchema = z.object({
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Fecha inválida (YYYY-MM-DD)'),
+  weightKg: z.coerce.number().min(30, 'Peso mínimo 30 kg').max(260),
+  waistCm: z.coerce.number().min(45, 'Cintura mínima 45 cm').max(200).optional(),
+  visceralFatLevel: z.coerce.number().int().min(1).max(30).optional(),
+  bodyFatPercent: z.coerce.number().min(3).max(65).optional(),
+});
+
+export const bodyMetricSchema = z.object({
+  id: z.string().min(1),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  weightKg: z.number().min(30).max(260),
+  waistCm: z.number().min(45).max(200).optional(),
+  visceralFatLevel: z.number().int().min(1).max(30).optional(),
+  bodyFatPercent: z.number().min(3).max(65).optional(),
+  updatedAt: z.string().min(1),
+});
+
+export const pantryItemSchema = z.object({
+  id: z.string().min(1),
+  foodId: z.string().min(1),
+  foodName: z.string().transform(sanitizeExternalText).pipe(z.string().min(1)),
+  aisle: aisleCategorySchema,
+  currentStockGrams: z.number().min(0).max(50000),
+  initialStockGrams: z.number().min(1).max(50000),
+  lowStockThresholdPercent: z.number().min(1).max(80),
+  autoAddToShoppingList: z.boolean(),
+  updatedAt: z.string().min(1),
+});
+
+export const userProfileBackupSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().transform(sanitizeExternalText).pipe(z.string().min(1).max(60)),
+  weightKg: z.number().min(30).max(260),
+  heightCm: z.number().min(110).max(240),
+  waistCm: z.number().min(45).max(200).optional(),
+  visceralFatLevel: z.number().int().min(1).max(30).optional(),
+  bodyFatPercent: z.number().min(3).max(65).optional(),
+  targets: z.object({
+    TRAINING: macroTargetsSchema,
+    REST: macroTargetsSchema,
+  }),
+  schedule: z.object({
+    wakeTime: timeHHMMSchema,
+    defaultWorkoutTime: timeHHMMSchema,
+    workoutDurationMin: z.number().int().min(15).max(240),
+    sleepTime: timeHHMMSchema,
+  }),
+  blacklistedIngredients: z.array(z.string().transform(sanitizeExternalText)),
+  noSaMdAccepted: z.boolean(),
+  noSaMdAcceptedAt: z.string().optional(),
+  updatedAt: z.string().min(1),
+});
+
 export const backupExportSchema = z.object({
   schemaVersion: z.number().int().min(1),
   exportedAt: z.string().min(1),
+  profile: userProfileBackupSchema.optional(),
   foods: z.array(foodItemSchema),
   meals: z.array(mealEntrySchema),
   dailyLogs: z.array(dailyLogSchema),
+  pantry: z.array(pantryItemSchema).optional().default([]),
+  bodyMetrics: z.array(bodyMetricSchema).optional().default([]),
 });
 
 export const barcodeSchema = z
@@ -213,4 +270,39 @@ export const byokCredentialsSchema = z.object({
   telegramBotToken: z.string().trim().max(256).optional().default(''),
   telegramChatId: z.string().trim().max(64).optional().default(''),
 });
+
+export const pantryItemFormSchema = z.object({
+  foodId: z.string().min(1, 'Selecciona un alimento'),
+  currentStockGrams: z.coerce.number().min(0, 'Stock mínimo 0 g').max(50000),
+  initialStockGrams: z.coerce.number().min(1, 'Referencia mínima 1 g').max(50000),
+  lowStockThresholdPercent: z.coerce.number().min(5).max(50).default(20),
+  autoAddToShoppingList: z.boolean().default(true),
+});
+
+export const geminiChefRecipeSchema = z.object({
+  title: z.string().transform(sanitizeExternalText).pipe(z.string().min(1).max(120)),
+  prepMinutes: z.coerce.number().int().min(1).max(60),
+  ingredients: z
+    .array(
+      z.object({
+        foodId: z.string().optional(),
+        foodName: z.string().transform(sanitizeExternalText).pipe(z.string().min(1).max(120)),
+        grams: z.coerce.number().min(1).max(2000),
+      })
+    )
+    .min(1)
+    .max(12),
+  macros: z.object({
+    calories: z.coerce.number().min(0).max(5000),
+    protein: z.coerce.number().min(0).max(300),
+    carbs: z.coerce.number().min(0).max(500),
+    fats: z.coerce.number().min(0).max(200),
+  }),
+  steps: z.array(z.string().transform(sanitizeExternalText).pipe(z.string().min(1).max(300))).min(1).max(8),
+});
+
+export const geminiChefResponseSchema = z.object({
+  recipes: z.array(geminiChefRecipeSchema).min(1).max(2),
+});
+
 

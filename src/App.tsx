@@ -7,6 +7,15 @@ import {
   getOrCreateDailyLog,
   purgeAllLocalData,
 } from './db/database';
+import {
+  deleteMealWithPantryRestore,
+  deletePantryItem,
+  loadSuggestedPantryStaples,
+  registerRecipeWithPantrySync,
+  restockPantryItem,
+  saveMealWithPantrySync,
+  upsertPantryItem,
+} from './db/pantryTransactions';
 import { calculateMacrosForGrams } from './domain/macros';
 import { AppShell } from './components/layout/AppShell';
 import { type AppTab } from './components/layout/BottomNav';
@@ -17,9 +26,10 @@ import { ByokSettingsModal } from './components/settings/ByokSettingsModal';
 import { DEFAULT_BLACKLISTED_INGREDIENTS } from './data/defaultBlacklist';
 import { CockpitView } from './views/CockpitView';
 import { MealsRegistryView } from './views/MealsRegistryView';
-import { PantryPlaceholderView } from './views/PantryPlaceholderView';
-import { TelemetryPlaceholderView } from './views/TelemetryPlaceholderView';
+import { PantryView } from './views/PantryView';
+import { TelemetryView } from './views/TelemetryView';
 import type {
+  BodyMetric,
   DayType,
   FoodItem,
   MealEntry,
@@ -68,7 +78,19 @@ export function App() {
       () => db.meals.where('date').equals(todayKey).sortBy('timestamp'),
       [todayKey]
     ) ?? [];
-  const pantryCount = useLiveQuery(() => db.pantry.count(), []) ?? 0;
+  const sevenDaysAgoKey = (() => {
+    const d = new Date();
+    d.setDate(d.getDate() - 7);
+    return getLocalDateKey(d);
+  })();
+  const recentMeals =
+    useLiveQuery(() => db.meals.where('date').aboveOrEqual(sevenDaysAgoKey).toArray(), [
+      sevenDaysAgoKey,
+    ]) ?? [];
+  const pantry = useLiveQuery(() => db.pantry.orderBy('foodName').toArray(), []) ?? [];
+  const metrics = useLiveQuery(() => db.bodyMetrics.orderBy('date').toArray(), []) ?? [];
+  const allDailyLogs = useLiveQuery(() => db.dailyLogs.orderBy('date').toArray(), []) ?? [];
+  const allMeals = useLiveQuery(() => db.meals.toArray(), []) ?? [];
 
   const isLoading = !seedReady || profile === undefined || dailyLog === undefined;
 
@@ -141,9 +163,12 @@ export function App() {
     grams: number;
     window: MealWindow;
     timestamp: string;
+    deductFromPantry?: boolean;
   }) => {
     const calculatedMacros = calculateMacrosForGrams(payload.food.macrosPer100g, payload.grams);
     const nowIso = new Date().toISOString();
+    const previousEntry = payload.id ? meals.find((m) => m.id === payload.id) ?? null : null;
+    const hasPantry = pantry.some((p) => p.foodId === payload.food.id);
     const entry: MealEntry = {
       id: payload.id ?? crypto.randomUUID(),
       date: todayKey,
@@ -153,14 +178,14 @@ export function App() {
       window: payload.window,
       timestamp: payload.timestamp,
       calculatedMacros,
-      deductedFromPantry: false,
+      deductedFromPantry: payload.deductFromPantry ?? hasPantry,
       updatedAt: nowIso,
     };
-    await db.meals.put(entry);
+    await saveMealWithPantrySync({ entry, previousEntry });
   };
 
   const handleDeleteMeal = async (id: string) => {
-    await db.meals.delete(id);
+    await deleteMealWithPantryRestore(id);
   };
 
   const handleToggleFavorite = async (food: FoodItem) => {
@@ -185,7 +210,12 @@ export function App() {
   };
 
   const handleRegisterMeals = async (entries: MealEntry[]) => {
-    await db.meals.bulkPut(entries);
+    const pantryFoodIds = new Set(pantry.map((p) => p.foodId));
+    const synced = entries.map((e) => ({
+      ...e,
+      deductedFromPantry: pantryFoodIds.has(e.foodId),
+    }));
+    await registerRecipeWithPantrySync(synced);
   };
 
   const handleUpdateBlacklist = async (nextList: string[]) => {
@@ -193,6 +223,21 @@ export function App() {
     await db.profile.update(profile.id, {
       blacklistedIngredients: nextList,
       updatedAt: new Date().toISOString(),
+    });
+  };
+
+  const handleSaveBodyMetric = async (metric: BodyMetric) => {
+    await db.transaction('rw', db.bodyMetrics, db.profile, async () => {
+      await db.bodyMetrics.put(metric);
+      if (profile) {
+        await db.profile.update(profile.id, {
+          weightKg: metric.weightKg,
+          waistCm: metric.waistCm ?? profile.waistCm,
+          visceralFatLevel: metric.visceralFatLevel ?? profile.visceralFatLevel,
+          bodyFatPercent: metric.bodyFatPercent ?? profile.bodyFatPercent,
+          updatedAt: metric.updatedAt,
+        });
+      }
     });
   };
 
@@ -268,16 +313,46 @@ export function App() {
 
       {activeTab === 'pantry' && (
         <ErrorBoundary moduleName="Despensa Viva">
-          <PantryPlaceholderView isLoading={isLoading} pantryCount={pantryCount} />
+          <PantryView
+            isLoading={isLoading}
+            error={dbError}
+            todayKey={todayKey}
+            profile={profile}
+            dailyLog={dailyLog}
+            todayMeals={meals}
+            recentMeals={recentMeals}
+            pantry={pantry}
+            foods={foods}
+            onUpsertPantryItem={async (input) => {
+              await upsertPantryItem(input);
+            }}
+            onRestockPantryItem={async (id, added) => {
+              await restockPantryItem(id, added);
+            }}
+            onDeletePantryItem={async (id) => {
+              await deletePantryItem(id);
+            }}
+            onLoadSuggestedStaples={() => loadSuggestedPantryStaples(foods)}
+            onRegisterRecipe={(entries) => registerRecipeWithPantrySync(entries)}
+            onOpenSettings={() => setSettingsOpen(true)}
+          />
         </ErrorBoundary>
       )}
 
       {activeTab === 'telemetry' && (
         <ErrorBoundary moduleName="Telemetría & Privacidad">
-          <TelemetryPlaceholderView
+          <TelemetryView
             isLoading={isLoading}
+            error={dbError}
+            todayKey={todayKey}
             profile={profile}
+            todayLog={dailyLog}
+            metrics={metrics}
+            allDailyLogs={allDailyLogs}
+            allMeals={allMeals}
+            onSaveMetric={handleSaveBodyMetric}
             onPurgeAllData={() => purgeAllLocalData()}
+            onOpenSettings={() => setSettingsOpen(true)}
           />
         </ErrorBoundary>
       )}
@@ -287,6 +362,7 @@ export function App() {
           key={editingEntry?.id ?? quickFoodId ?? 'new-meal'}
           isOpen={mealModalOpen}
           foods={foods}
+          pantryItems={pantry}
           editingEntry={editingEntry}
           initialFoodId={quickFoodId}
           onClose={() => {

@@ -3,11 +3,12 @@ import { Search, Star, X } from 'lucide-react';
 import { calculateMacrosForGrams } from '../../domain/macros';
 import { getCurrentHHMM } from '../../db/database';
 import { mealEntryFormSchema } from '../../types/schemas';
-import type { FoodItem, MealEntry, MealWindow } from '../../types/core';
+import type { FoodItem, MealEntry, MealWindow, PantryItem } from '../../types/core';
 
 interface MealModalProps {
   isOpen: boolean;
   foods: FoodItem[];
+  pantryItems?: PantryItem[];
   editingEntry: MealEntry | null;
   initialFoodId?: string;
   onClose: () => void;
@@ -17,6 +18,7 @@ interface MealModalProps {
     grams: number;
     window: MealWindow;
     timestamp: string;
+    deductFromPantry: boolean;
   }) => Promise<void>;
 }
 
@@ -33,6 +35,7 @@ const WINDOW_OPTIONS: Array<{ value: MealWindow; label: string }> = [
 export function MealModal({
   isOpen,
   foods,
+  pantryItems = [],
   editingEntry,
   initialFoodId,
   onClose,
@@ -48,6 +51,9 @@ export function MealModal({
     editingEntry?.window ?? 'PRE_WORKOUT'
   );
   const [timestamp, setTimestamp] = useState(editingEntry?.timestamp ?? getCurrentHHMM());
+  const [deductEnabled, setDeductEnabled] = useState<boolean>(
+    editingEntry ? editingEntry.deductedFromPantry : true
+  );
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -63,6 +69,11 @@ export function MealModal({
   const selectedFood = useMemo(
     () => foods.find((f) => f.id === foodId) ?? filteredFoods[0] ?? foods[0],
     [foods, filteredFoods, foodId]
+  );
+
+  const matchingPantryItem = useMemo(
+    () => pantryItems.find((p) => p.foodId === selectedFood?.id) ?? null,
+    [pantryItems, selectedFood?.id]
   );
 
   const previewMacros = useMemo(() => {
@@ -103,6 +114,7 @@ export function MealModal({
         grams: parsed.data.grams,
         window: parsed.data.window,
         timestamp: parsed.data.timestamp,
+        deductFromPantry: Boolean(matchingPantryItem) && deductEnabled,
       });
       onClose();
     } catch (err) {
@@ -251,6 +263,23 @@ export function MealModal({
                 </p>
               </div>
             </div>
+          )}
+
+          {matchingPantryItem && (
+            <label className="flex min-h-[44px] cursor-pointer items-center justify-between gap-2 rounded-xl border border-borderSubtle bg-elevated/60 px-3 py-2">
+              <span className="text-xs text-textPrimary">
+                Descontar de Despensa{' '}
+                <span className="tabular-nums font-mono text-textMuted">
+                  (disp. {matchingPantryItem.currentStockGrams} g)
+                </span>
+              </span>
+              <input
+                type="checkbox"
+                checked={deductEnabled}
+                onChange={(e) => setDeductEnabled(e.target.checked)}
+                className="h-5 w-5 accent-emerald-500"
+              />
+            </label>
           )}
 
           {errorMsg && (

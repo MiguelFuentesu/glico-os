@@ -22,3 +22,12 @@ Thumbs.db
 .vscode/*
 !.vscode/extensions.json
 .serena/
+
+# Capacitor Android build artifacts & signing keys
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/app/src/main/assets/public/
+*.keystore
+*.jks

@@ -1,4 +1,6 @@
-import { CheckSquare, Square, Droplets, Zap, ShieldCheck, Footprints } from 'lucide-react';
+import { CalendarPlus, CheckSquare, Square, Droplets, Zap, ShieldCheck, Footprints } from 'lucide-react';
+import { downloadIcsFile, generatePeriWorkoutIcs } from '../../domain/calendarIcs';
+import { getLocalDateKey } from '../../db/database';
 import type { ChrononutritionPlan } from '../../domain/crononutrition';
 import type { PeriWorkoutChecklist } from '../../types/core';
 
@@ -81,11 +83,28 @@ export function PeriWorkoutTimeline({
       aria-label="Ventanas dinámicas de crononutrición"
       className="space-y-3 rounded-2xl border border-borderSubtle bg-surface p-4"
     >
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-2">
         <h2 className="text-sm font-bold text-textPrimary">Crononutrición Peri-Entreno</h2>
-        <span className="tabular-nums font-mono text-xs text-accentPrimary">
-          T0 = {plan.workoutTime} ({plan.workoutDurationMin}m)
-        </span>
+        <div className="flex items-center gap-2">
+          <span className="tabular-nums font-mono text-xs text-accentPrimary">
+            T0 = {plan.workoutTime} ({plan.workoutDurationMin}m)
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              const dateKey = getLocalDateKey();
+              downloadIcsFile(
+                generatePeriWorkoutIcs({ date: dateKey, plan }),
+                `glico-os-${dateKey}.ics`
+              );
+            }}
+            aria-label="Exportar ventanas de hoy a calendario .ics"
+            className="cockpit-transition inline-flex min-h-[44px] items-center gap-1 rounded-lg border border-borderSubtle bg-elevated px-2.5 font-mono text-[11px] font-semibold text-textPrimary hover:border-accentPrimary/60"
+          >
+            <CalendarPlus className="h-3.5 w-3.5 text-accentPrimary" aria-hidden="true" />
+            .ics
+          </button>
+        </div>
       </div>
 
       <div className="space-y-2.5">
