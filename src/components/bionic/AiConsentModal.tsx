@@ -17,7 +17,7 @@ export function AiConsentModal({ isOpen, onAccept, onCancel }: AiConsentModalPro
       role="dialog"
       aria-modal="true"
       aria-labelledby="ai-consent-title"
-      className="fixed inset-0 z-50 flex flex-col items-center justify-end overflow-hidden bg-canvas/90 px-3 pt-[calc(0.75rem+env(safe-area-inset-top))] pb-[calc(0.75rem+env(safe-area-inset-bottom)+var(--keyboard-inset,0px))] sm:justify-center"
+      className="fixed inset-0 z-[70] flex flex-col items-center justify-end overflow-hidden bg-canvas/90 px-3 pt-[calc(0.75rem+env(safe-area-inset-top))] pb-[calc(0.75rem+env(safe-area-inset-bottom)+var(--keyboard-inset,0px))] sm:justify-center"
     >
       <div className="modal-scroll-body max-h-full w-full max-w-md overflow-y-auto rounded-2xl border border-borderSubtle bg-surface p-5 text-textPrimary shadow-lg">
         <div className="flex items-start justify-between gap-3">

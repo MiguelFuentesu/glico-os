@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Eye, EyeOff, KeyRound, Plus, RotateCcw, ShieldCheck, Trash2, X } from 'lucide-react';
 import { DEFAULT_BLACKLISTED_INGREDIENTS } from '../../data/defaultBlacklist';
+import { useRegisterBackOverlay } from '../../hooks/useAndroidBackButton';
 import {
   clearByokCredentials,
   getAiConsentTimestamp,
@@ -74,12 +75,11 @@ export function ByokSettingsModal({
   onUpdateBlacklist,
   onClose,
 }: ByokSettingsModalProps) {
+  useRegisterBackOverlay(isOpen, onClose);
   const initialCreds = loadByokCredentials();
   const [geminiApiKey, setGeminiApiKey] = useState(initialCreds.geminiApiKey);
   const [supabaseUrl, setSupabaseUrl] = useState(initialCreds.supabaseUrl);
   const [supabaseAnonKey, setSupabaseAnonKey] = useState(initialCreds.supabaseAnonKey);
-  const [telegramBotToken, setTelegramBotToken] = useState(initialCreds.telegramBotToken);
-  const [telegramChatId, setTelegramChatId] = useState(initialCreds.telegramChatId);
 
   const [revealMap, setRevealMap] = useState<Record<string, boolean>>({});
   const [newTerm, setNewTerm] = useState('');
@@ -101,8 +101,6 @@ export function ByokSettingsModal({
       geminiApiKey,
       supabaseUrl,
       supabaseAnonKey,
-      telegramBotToken,
-      telegramChatId,
     });
 
     if (!parsed.success) {
@@ -119,8 +117,6 @@ export function ByokSettingsModal({
     setGeminiApiKey('');
     setSupabaseUrl('');
     setSupabaseAnonKey('');
-    setTelegramBotToken('');
-    setTelegramChatId('');
     setStatusMsg('Credenciales BYOK eliminadas de localStorage.');
   };
 
@@ -150,7 +146,7 @@ export function ByokSettingsModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="byok-settings-title"
-      className="fixed inset-0 z-50 flex flex-col items-center justify-end overflow-hidden bg-canvas/90 px-2 pt-[calc(0.75rem+env(safe-area-inset-top))] pb-[calc(0.5rem+env(safe-area-inset-bottom)+var(--keyboard-inset,0px))] sm:justify-center"
+      className="fixed inset-0 z-[65] flex flex-col items-center justify-end overflow-hidden bg-canvas/90 px-2 pt-[calc(0.75rem+env(safe-area-inset-top))] pb-[calc(0.5rem+env(safe-area-inset-bottom)+var(--keyboard-inset,0px))] sm:justify-center"
     >
       <div className="flex max-h-full w-full max-w-md flex-col overflow-hidden rounded-2xl border border-borderSubtle bg-surface text-textPrimary">
         <div className="flex shrink-0 items-center justify-between border-b border-borderSubtle px-4 py-3">
@@ -161,7 +157,7 @@ export function ByokSettingsModal({
                 Ajustes BYOK & Lista Negra
               </h2>
               <p className="text-[11px] text-textMuted">
-                Solo en este navegador · Nunca en backups .json
+                Gemini IA & Supabase · Nunca en backups .json
               </p>
             </div>
           </div>
@@ -205,31 +201,12 @@ export function ByokSettingsModal({
           />
 
           <SecretField
-            label="SUPABASE_ANON_KEY (Opcional — Fase 4)"
+            label="SUPABASE_ANON_KEY (Opcional — Sync Nube)"
             placeholder="Anon key"
             value={supabaseAnonKey}
             onChange={setSupabaseAnonKey}
             revealed={Boolean(revealMap.supabase)}
             onToggleReveal={() => toggleReveal('supabase')}
-          />
-
-          <SecretField
-            label="TELEGRAM_BOT_TOKEN (Opcional — Fase 4)"
-            placeholder="Token de bot"
-            value={telegramBotToken}
-            onChange={setTelegramBotToken}
-            revealed={Boolean(revealMap.telegram)}
-            onToggleReveal={() => toggleReveal('telegram')}
-          />
-
-          <SecretField
-            label="TELEGRAM_CHAT_ID (Opcional — Fase 4)"
-            placeholder="Chat ID numérico"
-            value={telegramChatId}
-            onChange={setTelegramChatId}
-            revealed
-            onToggleReveal={() => undefined}
-            isPassword={false}
           />
 
           <div className="grid grid-cols-2 gap-2">

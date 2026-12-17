@@ -13,8 +13,6 @@ describe('JSON Backup & Restore (Zero BYOK leakage + Zod)', () => {
       geminiApiKey: 'test-secret-gemini-fixture',
       supabaseUrl: 'https://example.supabase.co',
       supabaseAnonKey: 'test-secret-anon-fixture',
-      telegramBotToken: 'test-secret-tg-fixture',
-      telegramChatId: '987654321',
     });
 
     const srcDb = new GlicoDatabase(`GlicoBackupSrc_${Date.now()}`);
@@ -32,7 +30,6 @@ describe('JSON Backup & Restore (Zero BYOK leakage + Zod)', () => {
 
     expect(jsonText).not.toContain('test-secret-gemini-fixture');
     expect(jsonText).not.toContain('test-secret-anon-fixture');
-    expect(jsonText).not.toContain('test-secret-tg-fixture');
     expect(jsonText).not.toContain('example.supabase.co');
 
     const destDb = new GlicoDatabase(`GlicoBackupDest_${Date.now()}`);

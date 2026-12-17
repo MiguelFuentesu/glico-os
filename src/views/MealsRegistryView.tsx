@@ -6,6 +6,7 @@ import { MealList } from '../components/meals/MealList';
 import { BarcodeScannerPanel } from '../components/bionic/BarcodeScannerPanel';
 import { VisionPlatePanel } from '../components/bionic/VisionPlatePanel';
 import { VoiceKitchenPanel } from '../components/bionic/VoiceKitchenPanel';
+import { filterCatalogFoods } from '../domain/foodSearch';
 import type { AisleCategory, FoodItem, MealEntry, MealWindow } from '../types/core';
 
 export type RegistryMode = 'catalog' | 'scanner' | 'vision' | 'voice';
@@ -33,6 +34,7 @@ interface MealsRegistryViewProps {
   }) => Promise<void>;
   onRegisterMeals: (entries: MealEntry[]) => Promise<void>;
   onOpenSettings: () => void;
+  onOpenCreateFood: (initialName?: string) => void;
 }
 
 const AISLE_LABELS: Record<AisleCategory | 'ALL', string> = {
@@ -64,6 +66,7 @@ export function MealsRegistryView({
   onSaveAndLogFood,
   onRegisterMeals,
   onOpenSettings,
+  onOpenCreateFood,
 }: MealsRegistryViewProps) {
   const [internalMode, setInternalMode] = useState<RegistryMode>('catalog');
   const mode = controlledMode ?? internalMode;
@@ -75,15 +78,15 @@ export function MealsRegistryView({
   const [aisleFilter, setAisleFilter] = useState<AisleCategory | 'ALL'>('ALL');
   const [onlyFavorites, setOnlyFavorites] = useState(false);
 
-  const filteredFoods = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return foods.filter((f) => {
-      if (onlyFavorites && !f.isFavorite) return false;
-      if (aisleFilter !== 'ALL' && f.aisle !== aisleFilter) return false;
-      if (!q) return true;
-      return f.name.toLowerCase().includes(q);
-    });
-  }, [foods, query, aisleFilter, onlyFavorites]);
+  const filteredFoods = useMemo(
+    () =>
+      filterCatalogFoods(foods, {
+        query,
+        aisle: aisleFilter,
+        onlyFavorites,
+      }),
+    [foods, query, aisleFilter, onlyFavorites]
+  );
 
   const modeButtons: Array<{ id: RegistryMode; label: string; Icon: typeof BookOpen }> = [
     { id: 'catalog', label: 'Catálogo', Icon: BookOpen },
@@ -183,11 +186,21 @@ export function MealsRegistryView({
             </section>
 
             <section aria-label="Catálogo de alimentos limpios" className="space-y-3">
-              <div className="flex items-center justify-between">
-                <h2 className="text-sm font-bold text-textPrimary">Catálogo Base Limpio</h2>
-                <span className="tabular-nums font-mono text-xs text-accentAction">
-                  {filteredFoods.length} / {foods.length} ítems
-                </span>
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-sm font-bold text-textPrimary">Catálogo Base Limpio</h2>
+                  <span className="tabular-nums font-mono text-xs text-accentAction">
+                    {filteredFoods.length} / {foods.length} ítems
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onOpenCreateFood(query.trim())}
+                  className="cockpit-transition inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-accentAction/40 bg-elevated px-3 text-xs font-bold text-accentAction hover:border-accentAction"
+                >
+                  <Plus className="h-4 w-4" aria-hidden="true" />
+                  Nuevo Alimento
+                </button>
               </div>
 
               <div className="flex items-center gap-2">
@@ -240,8 +253,28 @@ export function MealsRegistryView({
               </div>
 
               {filteredFoods.length === 0 ? (
-                <div className="rounded-2xl border border-borderSubtle bg-surface p-5 text-center text-xs text-textMuted">
-                  Ningún alimento coincide con el filtro actual.
+                <div className="space-y-3 rounded-2xl border border-borderSubtle bg-surface p-5 text-center">
+                  <p className="text-xs font-semibold text-textPrimary">
+                    Ningún alimento coincide con {query.trim() ? `"${query.trim()}"` : 'el filtro actual'}.
+                  </p>
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    <button
+                      type="button"
+                      onClick={() => onOpenCreateFood(query.trim())}
+                      className="cockpit-transition inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-accentPrimary px-3 text-xs font-bold text-canvas hover:brightness-110"
+                    >
+                      <Plus className="h-4 w-4" aria-hidden="true" />
+                      Crear {query.trim() ? `"${query.trim()}"` : 'Alimento'} (Etiqueta/Manual)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setMode('scanner')}
+                      className="cockpit-transition inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-borderSubtle bg-elevated px-3 text-xs font-semibold text-protein hover:border-protein/60"
+                    >
+                      <QrCode className="h-4 w-4" aria-hidden="true" />
+                      Ir a Escáner Barras/QR
+                    </button>
+                  </div>
                 </div>
               ) : (
                 <div className="space-y-2">

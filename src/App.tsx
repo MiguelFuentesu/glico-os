@@ -21,8 +21,11 @@ import { AppShell } from './components/layout/AppShell';
 import { type AppTab } from './components/layout/BottomNav';
 import { ErrorBoundary } from './components/layout/ErrorBoundary';
 import { OnboardingModal } from './components/common/OnboardingModal';
+import { CreateFoodModal } from './components/meals/CreateFoodModal';
 import { MealModal } from './components/meals/MealModal';
 import { ByokSettingsModal } from './components/settings/ByokSettingsModal';
+import { computePeriWorkoutPlan } from './domain/crononutrition';
+import { isDeviceAlertsEnabled, schedulePlanDeviceNotifications } from './services/alerts';
 import { DEFAULT_BLACKLISTED_INGREDIENTS } from './data/defaultBlacklist';
 import { useAndroidBackButton } from './hooks/useAndroidBackButton';
 import { useMobileKeyboardFocus } from './hooks/useMobileKeyboardFocus';
@@ -48,6 +51,8 @@ export function App() {
   const [seedReady, setSeedReady] = useState(false);
   const [dbError, setDbError] = useState<string | null>(null);
   const [mealModalOpen, setMealModalOpen] = useState(false);
+  const [createFoodOpen, setCreateFoodOpen] = useState(false);
+  const [createFoodInitialName, setCreateFoodInitialName] = useState('');
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [editingEntry, setEditingEntry] = useState<MealEntry | null>(null);
   const [quickFoodId, setQuickFoodId] = useState<string | undefined>(undefined);
@@ -258,8 +263,29 @@ export function App() {
     setMealModalOpen(true);
   };
 
+  const openCreateFoodModal = (initialQuery = '') => {
+    setCreateFoodInitialName(initialQuery);
+    setCreateFoodOpen(true);
+  };
+
   const blacklist = profile?.blacklistedIngredients ?? DEFAULT_BLACKLISTED_INGREDIENTS;
   const onboardingRequired = Boolean(profile && !profile.noSaMdAccepted);
+
+  useEffect(() => {
+    if (!dailyLog || !profile || !isDeviceAlertsEnabled()) return;
+    const plan = computePeriWorkoutPlan({
+      dayType: dailyLog.dayType,
+      workoutTime: dailyLog.actualWorkoutTime ?? profile.schedule.defaultWorkoutTime,
+      workoutDurationMin: dailyLog.workoutDurationMin,
+    });
+    void schedulePlanDeviceNotifications({ date: todayKey, plan });
+  }, [
+    todayKey,
+    dailyLog?.dayType,
+    dailyLog?.actualWorkoutTime,
+    dailyLog?.workoutDurationMin,
+    profile?.schedule.defaultWorkoutTime,
+  ]);
 
   const hasNonDefaultSubTab =
     (activeTab === 'registry' && registryMode !== 'catalog') ||
@@ -346,6 +372,7 @@ export function App() {
             onSaveAndLogFood={handleSaveAndLogFood}
             onRegisterMeals={handleRegisterMeals}
             onOpenSettings={() => setSettingsOpen(true)}
+            onOpenCreateFood={openCreateFoodModal}
           />
         </ErrorBoundary>
       )}
@@ -409,7 +436,41 @@ export function App() {
           editingEntry={editingEntry}
           initialFoodId={quickFoodId}
           onClose={closeMealModal}
+          onRequestCreateFood={(q) => openCreateFoodModal(q)}
+          onRequestBarcodeScanner={() => {
+            closeMealModal();
+            setActiveTab('registry');
+            setRegistryMode('scanner');
+          }}
+          onRequestVisionPlate={() => {
+            closeMealModal();
+            setActiveTab('registry');
+            setRegistryMode('vision');
+          }}
           onSave={handleSaveMeal}
+        />
+      )}
+
+      {createFoodOpen && (
+        <CreateFoodModal
+          isOpen={createFoodOpen}
+          initialName={createFoodInitialName}
+          blacklist={blacklist}
+          onClose={() => setCreateFoodOpen(false)}
+          onSaveFood={handleSaveFoodToCatalog}
+          onSaveAndUseFood={async (newFood) => {
+            await handleSaveFoodToCatalog(newFood);
+            setEditingEntry(null);
+            setQuickFoodId(newFood.id);
+            setMealModalOpen(true);
+          }}
+          onOpenBarcodeScanner={() => {
+            setCreateFoodOpen(false);
+            closeMealModal();
+            setActiveTab('registry');
+            setRegistryMode('scanner');
+          }}
+          onOpenSettings={() => setSettingsOpen(true)}
         />
       )}
 

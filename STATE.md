@@ -2,7 +2,7 @@
 
 **Última actualización:** 2026-12-17
 **Repositorio:** `C:\dev\glico-os` (público: `https://github.com/MiguelFuentesu/glico-os`; rama `main`)
-**Estado Actual:** **Fase 4 & Empaquetado Android Capacitor (`com.glicoos.app` v2.0.2) — COMPLETADAS** (19 archivos / 67 tests PASS, `tsc --noEmit` PASS, `qa:static` PASS, `build` PWA PASS, `cap sync android` PASS).
+**Estado Actual:** **GLICO OS v2.1.0 (`com.glicoos.app` `versionCode 4`) — COMPLETADA** (21 archivos / 75 tests PASS, `tsc --noEmit` PASS, `qa:static` PASS, `build` PWA PASS, `cap sync android` PASS).
 
 ---
 
@@ -65,6 +65,12 @@ Precedencia normativa estricta aplicada en todo el repositorio: **`03_DESIGN_SEC
 - **ADR-013 — Scroll de Modales Móviles y Manejo de Teclado Virtual (`adjustResize` + `VisualViewport`):**
   Para resolver el recorte superior en pantallas móviles pequeñas y la oclusión por teclado virtual en Android: (1) se reemplazó el contenedor `flex items-end overflow-y-auto` por arquitectura `flex-col` + `max-h-full` con cabecera fija (`shrink-0`) y cuerpo scrolleable aislado (`.modal-scroll-body` con `overscroll-behavior: contain`) en `OnboardingModal`, `MealModal`, `ByokSettingsModal` y `AiConsentModal`; (2) se habilitó `android:windowSoftInputMode="adjustResize"` en `AndroidManifest.xml`, `interactive-widget=resizes-content` en `index.html` y `min-h-[100dvh]` en `AppShell`; (3) se incorporó `src/domain/keyboardScroll.ts` y `src/hooks/useMobileKeyboardFocus.ts` para medir `--keyboard-inset` vía `VisualViewport`, ocultar temporalmente `BottomNav` durante la escritura y recentrar el campo activo (`scrollIntoView`) tras la animación del teclado; y (4) se actualizó Android a `versionCode 3` / `versionName "2.0.2"`.
 
+- **ADR-014 — Notificaciones Locales Nativas Android en Reemplazo de Telegram Bot (`@capacitor/local-notifications`):**
+  Por feedback de uso real y principio de soberanía local sin dependencias de bots externos, se eliminó la integración de Telegram (`src/services/credentials.ts`, `ByokSettingsModal`, `RemindersPanel` y `api.telegram.org` en CSP de `index.html`) y se integró `@capacitor/local-notifications@^6.0.1` (`channelId: 'glico-peri-workout'`). El módulo `src/domain/notificationSchedule.ts` y `src/services/alerts.ts` programan alertas directamente en el teléfono para ventanas Pre/Intra/Post-Entreno y caminatas NEAT en Descanso, reprogramando automáticamente en `App.tsx` al cambiar la hora de entreno o tipo de día.
+
+- **ADR-015 — Buscador de Alimentos Sin Fallback Erróneo y Creador con Escáner de Etiqueta Nutricional:**
+  Se corrigió en `src/domain/foodSearch.ts` y `MealModal.tsx` el fallback hacia `foods[0]` (*Aceite de oliva*) cuando la búsqueda no arrojaba resultados, reemplazando el `<select>` por una lista táctil de coincidencias con prevención de `Enter` accidental en `<input type="search">` y card de vacío con accesos directos a **Escáner Barras/QR**, **Foto Plato** y **Crear Nuevo Alimento**. Se creó `CreateFoodModal.tsx` + `analyzeNutritionLabelWithGemini` en `geminiVision.ts` (Zod `geminiNutritionLabelSchema` + auditoría toxicológica `$0` en tiempo real) para capturar etiquetas nutricionales por fotografía y guardar alimentos personalizados normalizados por 100 g/ml en Dexie (`versionCode 4` / `v2.1.0`).
+
 ---
 
 ## 3. Matriz de Cumplimiento QA-01 a QA-08
@@ -75,7 +81,7 @@ Precedencia normativa estricta aplicada en todo el repositorio: **`03_DESIGN_SEC
 | **QA-02** | Sistema Visual 60-30-10 (sin `#000000`/`#FFFFFF`) | `PASS` | `npm run qa:static` (0 violaciones en `index.html`/`src/`); `ic_launcher_background.xml` corregido a `#0B0F17`; colores Tufte/Recharts alineados (`#F59E0B`, `#10B981`, `#38BDF8`, `#94A3B8`, `rgba(16, 185, 129, 0.12)`) |
 | **QA-03** | Accesibilidad WCAG (AA/AAA + `prefers-reduced-motion`) | `PASS` | `@media (prefers-reduced-motion: reduce)` en `src/index.css`; `#F1F5F9` sobre `#0B0F17`/`#121826` y `text-canvas` (`#0B0F17`) sobre CTAs `#F59E0B`/`#10B981` |
 | **QA-04** | Tipografía Tabular (`JetBrains Mono` + `tabular-nums`) | `PASS` | `npm run qa:static` verificó `tabular-nums` en `src/index.css`; ejes Recharts en `JetBrains Mono`; métricas clínicas con `tabular-nums` |
-| **QA-05** | Seguridad AppSec (Zod `safeParse` + Error Boundaries + sin XSS) | `PASS` | 19 archivos / 67 tests Vitest PASS (`keyboardScroll`, `navigationBack`, `telemetry`, `calendarIcs`, `backup`, `supabaseSync`, etc.); `ErrorBoundary` por vista y sub-panel; `qa:static` 0 sinks XSS |
+| **QA-05** | Seguridad AppSec (Zod `safeParse` + Error Boundaries + sin XSS) | `PASS` | 21 archivos / 75 tests Vitest PASS (`foodSearch`, `notificationSchedule`, `geminiVision` etiqueta, `keyboardScroll`, `navigationBack`, `telemetry`, etc.); `ErrorBoundary` por vista y sub-panel; `qa:static` 0 sinks XSS |
 | **QA-06** | Privacidad & BYOK (cero claves en consola/exportación/repo) | `PASS` | `backup.test.ts` verifica exclusión total de claves BYOK en `.json` exportado; `0` PII en código/docs |
 | **QA-07** | Resiliencia de UI (Empty + Skeleton + Error Boundary) | `PASS` | `ViewStateWrapper` + `ErrorBoundary` en las 4 vistas y en `Métricas`, `Alertas` y `Datos` |
 | **QA-08** | Ergonomía Móvil (`375x812px`, `overflow-x`, tap `>=44px`, Tufte) | `PASS (con nota de entorno)` | `BottomNav` (`>=44px`), `.ics` Cockpit (`66.41x44 px`), 3 tabs `Telemetría` (`100.67x44 px`), botones `Alertas` (`309x44 px`) y `Datos` (`187x44 px`); gráfico Recharts SVG (`294x176 px`) en `375x812`. Limitación `webview_browser`: panel exterior a `1108px` y sin `page.evaluate()` |
@@ -100,6 +106,6 @@ Precedencia normativa estricta aplicada en todo el repositorio: **`03_DESIGN_SEC
 
 ```text
 Lee @STATE.md, @AGENTS.md y @docs/03_DESIGN_SECURITY_COMPLIANCE.md en C:\dev\glico-os.
-Las Fases 0, 1, 2, 3 y 4 + empaquetado Capacitor Android (com.glicoos.app v2.0.2 con navegación nativa atrás/gestos y scroll/foco de teclado móvil) están completadas (67/67 tests, tsc, qa:static, build PWA, cap sync android).
-Si el usuario solicita mejoras de Fase v2.1 (editor de Perfil/Metas post-onboarding, notificaciones locales Android, biomarcadores o firma Play Store), parte desde este estado validado.
+GLICO OS v2.1.0 (com.glicoos.app versionCode 4) está completado y validado (75/75 tests, tsc, qa:static, build PWA, cap sync android).
+Si el usuario solicita nuevas mejoras v2.x (firma fija con keystore para actualizaciones OTA/Play Store, editor de metas post-onboarding o biomarcadores bioquímicos), parte desde este estado validado.
 ```

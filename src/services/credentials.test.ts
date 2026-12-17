@@ -18,15 +18,12 @@ describe('BYOK localStorage credentials & AI consent', () => {
       geminiApiKey: '  test-gemini-key-fixture  ',
       supabaseUrl: 'https://example.supabase.co',
       supabaseAnonKey: 'test-anon-fixture',
-      telegramBotToken: '',
-      telegramChatId: '123456',
     });
 
     const loaded = loadByokCredentials();
     expect(loaded.geminiApiKey).toBe('test-gemini-key-fixture');
     expect(loaded.supabaseUrl).toBe('https://example.supabase.co');
-    expect(loaded.telegramBotToken).toBe('');
-    expect(loaded.telegramChatId).toBe('123456');
+    expect(loaded.supabaseAnonKey).toBe('test-anon-fixture');
 
     clearByokCredentials();
     expect(loadByokCredentials().geminiApiKey).toBe('');

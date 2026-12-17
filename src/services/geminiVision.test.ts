@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
-import { analyzePlateWithGemini } from './geminiVision';
+import {
+  analyzeNutritionLabelWithGemini,
+  analyzePlateWithGemini,
+} from './geminiVision';
 
 describe('Gemini 2.5 Flash Vision client (BYOK + Zod + Opt-In)', () => {
   it('blocks API call if AI opt-in consent has not been granted', async () => {
@@ -113,5 +116,53 @@ describe('Gemini 2.5 Flash Vision client (BYOK + Zod + Opt-In)', () => {
     });
 
     expect(res.ok).toBe(false);
+  });
+
+  it('parses and normalizes Nutrition Facts label photos via analyzeNutritionLabelWithGemini', async () => {
+    const fetchSpy = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          candidates: [
+            {
+              content: {
+                parts: [
+                  {
+                    text: JSON.stringify({
+                      name: 'Salsa de tomate natural',
+                      brand: 'Casera',
+                      aisle: 'DESPENSA_SECOS',
+                      caloriesPer100g: 32,
+                      proteinPer100g: 1.6,
+                      carbsPer100g: 5.4,
+                      fatsPer100g: 0.2,
+                      fiberPer100g: 1.4,
+                      servingSizeGrams: 60,
+                      ingredientsText: 'Tomate, sal de mar, aceite de oliva',
+                      confidence: 0.94,
+                    }),
+                  },
+                ],
+              },
+            },
+          ],
+        }),
+        { status: 200 }
+      )
+    );
+
+    const res = await analyzeNutritionLabelWithGemini({
+      base64Jpeg: 'ZmFrZQ==',
+      apiKey: 'test-gemini-key-fixture',
+      fetchImpl: fetchSpy,
+      consentGranted: true,
+    });
+
+    expect(res.ok).toBe(true);
+    if (res.ok) {
+      expect(res.label.name).toBe('Salsa de tomate natural');
+      expect(res.label.caloriesPer100g).toBe(32);
+      expect(res.label.aisle).toBe('DESPENSA_SECOS');
+      expect(res.label.ingredientsText).toContain('Tomate');
+    }
   });
 });

@@ -1,5 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react';
-import { Search, Star, X } from 'lucide-react';
+import { Camera, Plus, QrCode, Search, Star, X } from 'lucide-react';
+import { filterCatalogFoods, resolveSelectedFood } from '../../domain/foodSearch';
 import { calculateMacrosForGrams } from '../../domain/macros';
 import { getCurrentHHMM } from '../../db/database';
 import { mealEntryFormSchema } from '../../types/schemas';
@@ -12,6 +13,9 @@ interface MealModalProps {
   editingEntry: MealEntry | null;
   initialFoodId?: string;
   onClose: () => void;
+  onRequestCreateFood?: (initialQuery: string) => void;
+  onRequestBarcodeScanner?: () => void;
+  onRequestVisionPlate?: () => void;
   onSave: (payload: {
     id?: string;
     food: FoodItem;
@@ -39,6 +43,9 @@ export function MealModal({
   editingEntry,
   initialFoodId,
   onClose,
+  onRequestCreateFood,
+  onRequestBarcodeScanner,
+  onRequestVisionPlate,
   onSave,
 }: MealModalProps) {
   const [search, setSearch] = useState('');
@@ -57,23 +64,19 @@ export function MealModal({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
-  const filteredFoods = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return foods.filter((f) => {
-      if (onlyFavorites && !f.isFavorite) return false;
-      if (!q) return true;
-      return f.name.toLowerCase().includes(q);
-    });
-  }, [foods, search, onlyFavorites]);
+  const filteredFoods = useMemo(
+    () => filterCatalogFoods(foods, { query: search, onlyFavorites }),
+    [foods, search, onlyFavorites]
+  );
 
   const selectedFood = useMemo(
-    () => foods.find((f) => f.id === foodId) ?? filteredFoods[0] ?? foods[0],
-    [foods, filteredFoods, foodId]
+    () => resolveSelectedFood(filteredFoods, foodId),
+    [filteredFoods, foodId]
   );
 
   const matchingPantryItem = useMemo(
-    () => pantryItems.find((p) => p.foodId === selectedFood?.id) ?? null,
-    [pantryItems, selectedFood?.id]
+    () => (selectedFood ? pantryItems.find((p) => p.foodId === selectedFood.id) ?? null : null),
+    [pantryItems, selectedFood]
   );
 
   const previewMacros = useMemo(() => {
@@ -85,12 +88,16 @@ export function MealModal({
 
   if (!isOpen) return null;
 
+  const trimmedQuery = search.trim();
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
 
     if (!selectedFood) {
-      setErrorMsg('No hay alimentos disponibles en el catálogo.');
+      setErrorMsg(
+        'Ningún alimento coincide con tu búsqueda. Crea el alimento, escanea su código o ajusta el filtro.'
+      );
       return;
     }
 
@@ -148,155 +155,282 @@ export function MealModal({
 
         <div className="modal-scroll-body flex-1 overflow-y-auto px-4 py-3">
           <form onSubmit={handleSubmit} className="space-y-3 pb-6">
-          <div className="flex items-center gap-2">
-            <div className="relative flex-1">
-              <Search
-                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-textMuted"
-                aria-hidden="true"
-              />
-              <input
-                type="search"
-                placeholder="Buscar alimento..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="min-h-[44px] w-full rounded-xl border border-borderSubtle bg-canvas pl-9 pr-3 text-sm text-textPrimary placeholder:text-textMuted focus:border-accentPrimary focus:outline-none"
-              />
+            <div className="flex items-center gap-2">
+              <div className="relative flex-1">
+                <Search
+                  className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-textMuted"
+                  aria-hidden="true"
+                />
+                <input
+                  type="search"
+                  enterKeyHint="search"
+                  placeholder="Buscar alimento en catálogo..."
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      e.currentTarget.blur();
+                    }
+                  }}
+                  className="min-h-[44px] w-full rounded-xl border border-borderSubtle bg-canvas pl-9 pr-3 text-sm text-textPrimary placeholder:text-textMuted focus:border-accentPrimary focus:outline-none"
+                />
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setOnlyFavorites((prev) => !prev)}
+                aria-pressed={onlyFavorites}
+                aria-label="Filtrar favoritos"
+                className={[
+                  'cockpit-transition flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border px-3',
+                  onlyFavorites
+                    ? 'border-accentPrimary bg-accentPrimary text-canvas'
+                    : 'border-borderSubtle bg-elevated text-textMuted',
+                ].join(' ')}
+              >
+                <Star className="h-4 w-4" aria-hidden="true" />
+              </button>
             </div>
+
+            <div className="grid grid-cols-3 gap-1.5">
+              {onRequestBarcodeScanner && (
+                <button
+                  type="button"
+                  onClick={onRequestBarcodeScanner}
+                  className="cockpit-transition inline-flex min-h-[40px] items-center justify-center gap-1 rounded-xl border border-borderSubtle bg-elevated px-2 text-[11px] font-semibold text-protein hover:border-protein/60"
+                >
+                  <QrCode className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>Barras / QR</span>
+                </button>
+              )}
+              {onRequestVisionPlate && (
+                <button
+                  type="button"
+                  onClick={onRequestVisionPlate}
+                  className="cockpit-transition inline-flex min-h-[40px] items-center justify-center gap-1 rounded-xl border border-borderSubtle bg-elevated px-2 text-[11px] font-semibold text-accentPrimary hover:border-accentPrimary/60"
+                >
+                  <Camera className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>Foto Plato</span>
+                </button>
+              )}
+              {onRequestCreateFood && (
+                <button
+                  type="button"
+                  onClick={() => onRequestCreateFood(trimmedQuery)}
+                  className="cockpit-transition inline-flex min-h-[40px] items-center justify-center gap-1 rounded-xl border border-accentAction/40 bg-elevated px-2 text-[11px] font-semibold text-accentAction hover:border-accentAction"
+                >
+                  <Plus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>Crear / Etiqueta</span>
+                </button>
+              )}
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-textMuted">
+                  Coincidencias ({filteredFoods.length})
+                </span>
+                {selectedFood && (
+                  <span className="truncate pl-2 text-xs font-semibold text-accentPrimary">
+                    {selectedFood.name}
+                  </span>
+                )}
+              </div>
+
+              {filteredFoods.length === 0 ? (
+                <div className="space-y-2.5 rounded-xl border border-accentPrimary/35 bg-elevated/70 p-3.5 text-center">
+                  <p className="text-xs font-semibold text-textPrimary">
+                    No encontramos{' '}
+                    {trimmedQuery ? `"${trimmedQuery}"` : 'ese alimento'} en tu catálogo local.
+                  </p>
+                  <p className="text-[11px] text-textMuted">
+                    Puedes crear el alimento sacando foto a su etiqueta nutricional, escanear su código de barras o identificar tu plato por foto.
+                  </p>
+                  <div className="grid grid-cols-1 gap-2 pt-1">
+                    {onRequestCreateFood && (
+                      <button
+                        type="button"
+                        onClick={() => onRequestCreateFood(trimmedQuery)}
+                        className="cockpit-transition inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl bg-accentPrimary px-3 text-xs font-bold text-canvas hover:brightness-110"
+                      >
+                        <Plus className="h-4 w-4" aria-hidden="true" />
+                        Crear {trimmedQuery ? `"${trimmedQuery}"` : 'Nuevo Alimento'} (Foto Etiqueta / Manual)
+                      </button>
+                    )}
+                    <div className="grid grid-cols-2 gap-2">
+                      {onRequestBarcodeScanner && (
+                        <button
+                          type="button"
+                          onClick={onRequestBarcodeScanner}
+                          className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-borderSubtle bg-canvas px-2 text-xs font-semibold text-protein"
+                        >
+                          <QrCode className="h-4 w-4" aria-hidden="true" />
+                          Código Barras/QR
+                        </button>
+                      )}
+                      {onRequestVisionPlate && (
+                        <button
+                          type="button"
+                          onClick={onRequestVisionPlate}
+                          className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-borderSubtle bg-canvas px-2 text-xs font-semibold text-textPrimary"
+                        >
+                          <Camera className="h-4 w-4 text-accentPrimary" aria-hidden="true" />
+                          Identificar Foto
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div
+                  role="listbox"
+                  aria-label="Alimentos coincidentes"
+                  className="max-h-44 space-y-1.5 overflow-y-auto rounded-xl border border-borderSubtle bg-canvas p-1.5"
+                >
+                  {filteredFoods.map((food) => {
+                    const active = selectedFood?.id === food.id;
+                    return (
+                      <button
+                        key={food.id}
+                        type="button"
+                        role="option"
+                        aria-selected={active}
+                        onClick={() => setFoodId(food.id)}
+                        className={[
+                          'cockpit-transition flex min-h-[44px] w-full items-center justify-between gap-2 rounded-lg border px-2.5 py-2 text-left',
+                          active
+                            ? 'border-accentPrimary bg-elevated text-textPrimary'
+                            : 'border-transparent bg-surface/60 text-textMuted hover:bg-elevated/60 hover:text-textPrimary',
+                        ].join(' ')}
+                      >
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-xs font-semibold text-textPrimary">
+                            {food.isFavorite ? '★ ' : ''}
+                            {food.name}
+                          </p>
+                          <p className="tabular-nums font-mono text-[10px] text-textMuted">
+                            100g: {food.macrosPer100g.calories} kcal ·{' '}
+                            <span className="text-protein">{food.macrosPer100g.protein}P</span>{' '}
+                            <span className="text-carbs">{food.macrosPer100g.carbs}C</span>{' '}
+                            <span className="text-fats">{food.macrosPer100g.fats}G</span>
+                          </p>
+                        </div>
+                        {active && (
+                          <span className="shrink-0 rounded-md bg-accentPrimary px-1.5 py-0.5 text-[10px] font-bold text-canvas">
+                            Activo
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <label className="block">
+                <span className="text-xs font-medium text-textMuted">Gramos (g)</span>
+                <input
+                  type="number"
+                  inputMode="decimal"
+                  step="1"
+                  min="1"
+                  max="3000"
+                  value={grams}
+                  onChange={(e) => setGrams(e.target.value)}
+                  required
+                  className="tabular-nums mt-1 min-h-[44px] w-full rounded-xl border border-borderSubtle bg-canvas px-3 font-mono text-sm text-textPrimary focus:border-accentPrimary focus:outline-none"
+                />
+              </label>
+
+              <label className="block">
+                <span className="text-xs font-medium text-textMuted">Hora</span>
+                <input
+                  type="time"
+                  value={timestamp}
+                  onChange={(e) => setTimestamp(e.target.value)}
+                  required
+                  className="tabular-nums mt-1 min-h-[44px] w-full rounded-xl border border-borderSubtle bg-canvas px-3 font-mono text-sm text-textPrimary focus:border-accentPrimary focus:outline-none"
+                />
+              </label>
+            </div>
+
+            <label className="block">
+              <span className="text-xs font-medium text-textMuted">Ventana Crononutricional</span>
+              <select
+                value={windowValue}
+                onChange={(e) => setWindowValue(e.target.value as MealWindow)}
+                className="mt-1 min-h-[44px] w-full rounded-xl border border-borderSubtle bg-canvas px-3 text-sm text-textPrimary focus:border-accentPrimary focus:outline-none"
+              >
+                {WINDOW_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            {previewMacros && (
+              <div className="grid grid-cols-4 gap-2 rounded-xl border border-borderSubtle bg-elevated/70 p-2.5 text-center">
+                <div>
+                  <p className="text-[10px] text-textMuted">Kcal</p>
+                  <p className="tabular-nums font-mono text-xs font-bold text-textPrimary">
+                    {previewMacros.calories}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[10px] text-protein">Prot</p>
+                  <p className="tabular-nums font-mono text-xs font-bold text-protein">
+                    {previewMacros.protein}g
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[10px] text-carbs">Carb</p>
+                  <p className="tabular-nums font-mono text-xs font-bold text-carbs">
+                    {previewMacros.carbs}g
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[10px] text-fats">Grasa</p>
+                  <p className="tabular-nums font-mono text-xs font-bold text-fats">
+                    {previewMacros.fats}g
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {matchingPantryItem && (
+              <label className="flex min-h-[44px] cursor-pointer items-center justify-between gap-2 rounded-xl border border-borderSubtle bg-elevated/60 px-3 py-2">
+                <span className="text-xs text-textPrimary">
+                  Descontar de Despensa{' '}
+                  <span className="tabular-nums font-mono text-textMuted">
+                    (disp. {matchingPantryItem.currentStockGrams} g)
+                  </span>
+                </span>
+                <input
+                  type="checkbox"
+                  checked={deductEnabled}
+                  onChange={(e) => setDeductEnabled(e.target.checked)}
+                  className="h-5 w-5 accent-emerald-500"
+                />
+              </label>
+            )}
+
+            {errorMsg && (
+              <p role="alert" className="text-xs font-medium text-alert">
+                {errorMsg}
+              </p>
+            )}
 
             <button
-              type="button"
-              onClick={() => setOnlyFavorites((prev) => !prev)}
-              aria-pressed={onlyFavorites}
-              aria-label="Filtrar favoritos"
-              className={[
-                'cockpit-transition flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border px-3',
-                onlyFavorites
-                  ? 'border-accentPrimary bg-accentPrimary text-canvas'
-                  : 'border-borderSubtle bg-elevated text-textMuted',
-              ].join(' ')}
+              type="submit"
+              disabled={saving || !selectedFood}
+              className="cockpit-transition min-h-[48px] w-full rounded-xl bg-accentAction px-4 py-3 text-sm font-bold text-canvas hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              <Star className="h-4 w-4" aria-hidden="true" />
+              {saving ? 'Guardando...' : editingEntry ? 'Actualizar Ingesta' : 'Confirmar Ingesta'}
             </button>
-          </div>
-
-          <label className="block">
-            <span className="text-xs font-medium text-textMuted">Alimento (por 100 g)</span>
-            <select
-              value={selectedFood?.id ?? ''}
-              onChange={(e) => setFoodId(e.target.value)}
-              className="mt-1 min-h-[44px] w-full rounded-xl border border-borderSubtle bg-canvas px-3 text-sm text-textPrimary focus:border-accentPrimary focus:outline-none"
-            >
-              {filteredFoods.map((food) => (
-                <option key={food.id} value={food.id}>
-                  {food.isFavorite ? '★ ' : ''}
-                  {food.name} ({food.macrosPer100g.calories} kcal / {food.macrosPer100g.carbs}g C)
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <div className="grid grid-cols-2 gap-3">
-            <label className="block">
-              <span className="text-xs font-medium text-textMuted">Gramos (g)</span>
-              <input
-                type="number"
-                step="1"
-                min="1"
-                max="3000"
-                value={grams}
-                onChange={(e) => setGrams(e.target.value)}
-                required
-                className="tabular-nums mt-1 min-h-[44px] w-full rounded-xl border border-borderSubtle bg-canvas px-3 font-mono text-sm text-textPrimary focus:border-accentPrimary focus:outline-none"
-              />
-            </label>
-
-            <label className="block">
-              <span className="text-xs font-medium text-textMuted">Hora</span>
-              <input
-                type="time"
-                value={timestamp}
-                onChange={(e) => setTimestamp(e.target.value)}
-                required
-                className="tabular-nums mt-1 min-h-[44px] w-full rounded-xl border border-borderSubtle bg-canvas px-3 font-mono text-sm text-textPrimary focus:border-accentPrimary focus:outline-none"
-              />
-            </label>
-          </div>
-
-          <label className="block">
-            <span className="text-xs font-medium text-textMuted">Ventana Crononutricional</span>
-            <select
-              value={windowValue}
-              onChange={(e) => setWindowValue(e.target.value as MealWindow)}
-              className="mt-1 min-h-[44px] w-full rounded-xl border border-borderSubtle bg-canvas px-3 text-sm text-textPrimary focus:border-accentPrimary focus:outline-none"
-            >
-              {WINDOW_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          {previewMacros && (
-            <div className="grid grid-cols-4 gap-2 rounded-xl border border-borderSubtle bg-elevated/70 p-2.5 text-center">
-              <div>
-                <p className="text-[10px] text-textMuted">Kcal</p>
-                <p className="tabular-nums font-mono text-xs font-bold text-textPrimary">
-                  {previewMacros.calories}
-                </p>
-              </div>
-              <div>
-                <p className="text-[10px] text-protein">Prot</p>
-                <p className="tabular-nums font-mono text-xs font-bold text-protein">
-                  {previewMacros.protein}g
-                </p>
-              </div>
-              <div>
-                <p className="text-[10px] text-carbs">Carb</p>
-                <p className="tabular-nums font-mono text-xs font-bold text-carbs">
-                  {previewMacros.carbs}g
-                </p>
-              </div>
-              <div>
-                <p className="text-[10px] text-fats">Grasa</p>
-                <p className="tabular-nums font-mono text-xs font-bold text-fats">
-                  {previewMacros.fats}g
-                </p>
-              </div>
-            </div>
-          )}
-
-          {matchingPantryItem && (
-            <label className="flex min-h-[44px] cursor-pointer items-center justify-between gap-2 rounded-xl border border-borderSubtle bg-elevated/60 px-3 py-2">
-              <span className="text-xs text-textPrimary">
-                Descontar de Despensa{' '}
-                <span className="tabular-nums font-mono text-textMuted">
-                  (disp. {matchingPantryItem.currentStockGrams} g)
-                </span>
-              </span>
-              <input
-                type="checkbox"
-                checked={deductEnabled}
-                onChange={(e) => setDeductEnabled(e.target.checked)}
-                className="h-5 w-5 accent-emerald-500"
-              />
-            </label>
-          )}
-
-          {errorMsg && (
-            <p role="alert" className="text-xs font-medium text-alert">
-              {errorMsg}
-            </p>
-          )}
-
-          <button
-            type="submit"
-            disabled={saving}
-            className="cockpit-transition min-h-[48px] w-full rounded-xl bg-accentAction px-4 py-3 text-sm font-bold text-canvas hover:brightness-110 disabled:opacity-60"
-          >
-            {saving ? 'Guardando...' : editingEntry ? 'Actualizar Ingesta' : 'Confirmar Ingesta'}
-          </button>
-        </form>
+          </form>
         </div>
       </div>
     </div>

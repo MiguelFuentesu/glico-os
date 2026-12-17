@@ -267,8 +267,41 @@ export const byokCredentialsSchema = z.object({
     .optional()
     .default(''),
   supabaseAnonKey: z.string().trim().max(512).optional().default(''),
-  telegramBotToken: z.string().trim().max(256).optional().default(''),
-  telegramChatId: z.string().trim().max(64).optional().default(''),
+});
+
+export const geminiNutritionLabelSchema = z.object({
+  name: z
+    .string()
+    .transform(sanitizeExternalText)
+    .pipe(z.string().min(1, 'Nombre requerido').max(120)),
+  brand: z.string().transform(sanitizeExternalText).optional(),
+  aisle: aisleCategorySchema.catch('OTROS'),
+  caloriesPer100g: z.coerce.number().min(0).max(1000),
+  proteinPer100g: z.coerce.number().min(0).max(100),
+  carbsPer100g: z.coerce.number().min(0).max(100),
+  fatsPer100g: z.coerce.number().min(0).max(100),
+  fiberPer100g: z.coerce.number().min(0).max(100).optional(),
+  sugarsPer100g: z.coerce.number().min(0).max(100).optional(),
+  servingSizeGrams: z.coerce.number().min(1).max(5000).optional(),
+  ingredientsText: z.string().transform(sanitizeExternalText).optional(),
+  confidence: z.coerce.number().min(0).max(1).catch(0.6),
+});
+
+export const customFoodFormSchema = z.object({
+  name: z
+    .string()
+    .transform(sanitizeExternalText)
+    .pipe(z.string().min(1, 'Nombre del alimento requerido').max(120)),
+  brand: z.string().transform(sanitizeExternalText).optional(),
+  aisle: aisleCategorySchema,
+  calories: z.coerce.number().min(0, 'Calorías >= 0').max(1000, 'Máximo 1000 kcal / 100g'),
+  protein: z.coerce.number().min(0, 'Proteínas >= 0').max(100, 'Máximo 100 g / 100g'),
+  carbs: z.coerce.number().min(0, 'Carbos >= 0').max(100, 'Máximo 100 g / 100g'),
+  fats: z.coerce.number().min(0, 'Grasas >= 0').max(100, 'Máximo 100 g / 100g'),
+  fiber: z.coerce.number().min(0).max(100).optional(),
+  sugars: z.coerce.number().min(0).max(100).optional(),
+  unitWeightGrams: z.coerce.number().min(1).max(5000).optional(),
+  ingredientsText: z.string().transform(sanitizeExternalText).optional(),
 });
 
 export const pantryItemFormSchema = z.object({

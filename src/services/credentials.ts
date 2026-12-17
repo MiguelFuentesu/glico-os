@@ -2,16 +2,14 @@ export interface ByokCredentials {
   geminiApiKey: string;
   supabaseUrl: string;
   supabaseAnonKey: string;
-  telegramBotToken: string;
-  telegramChatId: string;
 }
 
 const KEYS = {
   geminiApiKey: 'glico_byok_v1_gemini_api_key',
   supabaseUrl: 'glico_byok_v1_supabase_url',
   supabaseAnonKey: 'glico_byok_v1_supabase_anon_key',
-  telegramBotToken: 'glico_byok_v1_telegram_bot_token',
-  telegramChatId: 'glico_byok_v1_telegram_chat_id',
+  legacyTelegramBotToken: 'glico_byok_v1_telegram_bot_token',
+  legacyTelegramChatId: 'glico_byok_v1_telegram_chat_id',
   aiConsentAt: 'glico_consent_v1_gemini_accepted_at',
 } as const;
 
@@ -39,8 +37,6 @@ export function loadByokCredentials(): ByokCredentials {
     geminiApiKey: readStorage(KEYS.geminiApiKey),
     supabaseUrl: readStorage(KEYS.supabaseUrl),
     supabaseAnonKey: readStorage(KEYS.supabaseAnonKey),
-    telegramBotToken: readStorage(KEYS.telegramBotToken),
-    telegramChatId: readStorage(KEYS.telegramChatId),
   };
 }
 
@@ -48,8 +44,6 @@ export function saveByokCredentials(creds: ByokCredentials): void {
   writeStorage(KEYS.geminiApiKey, creds.geminiApiKey);
   writeStorage(KEYS.supabaseUrl, creds.supabaseUrl);
   writeStorage(KEYS.supabaseAnonKey, creds.supabaseAnonKey);
-  writeStorage(KEYS.telegramBotToken, creds.telegramBotToken);
-  writeStorage(KEYS.telegramChatId, creds.telegramChatId);
 }
 
 export function clearByokCredentials(): void {
@@ -57,8 +51,8 @@ export function clearByokCredentials(): void {
   window.localStorage.removeItem(KEYS.geminiApiKey);
   window.localStorage.removeItem(KEYS.supabaseUrl);
   window.localStorage.removeItem(KEYS.supabaseAnonKey);
-  window.localStorage.removeItem(KEYS.telegramBotToken);
-  window.localStorage.removeItem(KEYS.telegramChatId);
+  window.localStorage.removeItem(KEYS.legacyTelegramBotToken);
+  window.localStorage.removeItem(KEYS.legacyTelegramChatId);
 }
 
 export function getAiConsentTimestamp(): string | null {
