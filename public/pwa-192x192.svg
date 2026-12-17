@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192" width="192" height="192">
+  <rect width="192" height="192" rx="40" fill="#0B0F17" />
+  <rect x="20" y="20" width="152" height="152" rx="30" fill="#121826" stroke="#38BDF8" stroke-opacity="0.28" stroke-width="2" />
+  <circle cx="96" cy="96" r="46" fill="#1B2436" stroke="#F59E0B" stroke-width="6" />
+  <path d="M62 104 Q79 90 96 104 T130 104 L130 124 A38 38 0 0 1 62 124 Z" fill="#10B981" fill-opacity="0.85" />
+  <text x="96" y="84" text-anchor="middle" font-family="monospace" font-weight="700" font-size="22" fill="#F1F5F9">GLICO</text>
+</svg>

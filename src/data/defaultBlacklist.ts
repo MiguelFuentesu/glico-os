@@ -1,0 +1,16 @@
+export const DEFAULT_BLACKLISTED_INGREDIENTS: string[] = [
+  'jarabe de maíz de alta fructosa',
+  'aceite hidrogenado',
+  'aceite parcialmente hidrogenado',
+  'aceite de palma',
+  'maltodextrina',
+  'glutamato monosódico',
+  'benzoato de sodio',
+  'nitrito de sodio',
+  'tartrazina',
+  'rojo allura',
+  'carragenina',
+  'gelatina',
+  'aspartamo',
+  'sucralosa',
+];

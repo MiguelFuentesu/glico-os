@@ -1,0 +1,310 @@
+import { useMemo, useState } from 'react';
+import { BookOpen, Camera, Mic, Plus, QrCode, Search, Star } from 'lucide-react';
+import { ViewStateWrapper } from '../components/common/ViewStateWrapper';
+import { ErrorBoundary } from '../components/layout/ErrorBoundary';
+import { MealList } from '../components/meals/MealList';
+import { BarcodeScannerPanel } from '../components/bionic/BarcodeScannerPanel';
+import { VisionPlatePanel } from '../components/bionic/VisionPlatePanel';
+import { VoiceKitchenPanel } from '../components/bionic/VoiceKitchenPanel';
+import type { AisleCategory, FoodItem, MealEntry, MealWindow } from '../types/core';
+
+type RegistryMode = 'catalog' | 'scanner' | 'vision' | 'voice';
+
+interface MealsRegistryViewProps {
+  isLoading: boolean;
+  error?: string | null;
+  todayKey: string;
+  foods: FoodItem[];
+  meals: MealEntry[];
+  blacklist: string[];
+  onToggleFavorite: (food: FoodItem) => void;
+  onQuickLogFood: (food: FoodItem) => void;
+  onEditMeal: (entry: MealEntry) => void;
+  onDeleteMeal: (id: string) => void;
+  onOpenNewMeal: () => void;
+  onSaveFoodToCatalog: (food: FoodItem) => Promise<void>;
+  onSaveAndLogFood: (payload: {
+    food: FoodItem;
+    grams: number;
+    window: MealWindow;
+    timestamp: string;
+  }) => Promise<void>;
+  onRegisterMeals: (entries: MealEntry[]) => Promise<void>;
+  onOpenSettings: () => void;
+}
+
+const AISLE_LABELS: Record<AisleCategory | 'ALL', string> = {
+  ALL: 'Todos',
+  CARNICERIA_PESCADERIA: 'Carnes/Pescado',
+  LACTEOS_HUEVOS: 'Lácteos/Huevos',
+  FRUTAS_VERDURAS: 'Frutas/Verduras',
+  DESPENSA_SECOS: 'Despensa Secos',
+  PANADERIA: 'Panadería',
+  SUPLEMENTOS: 'Suplementos',
+  OTROS: 'Otros',
+};
+
+export function MealsRegistryView({
+  isLoading,
+  error,
+  todayKey,
+  foods,
+  meals,
+  blacklist,
+  onToggleFavorite,
+  onQuickLogFood,
+  onEditMeal,
+  onDeleteMeal,
+  onOpenNewMeal,
+  onSaveFoodToCatalog,
+  onSaveAndLogFood,
+  onRegisterMeals,
+  onOpenSettings,
+}: MealsRegistryViewProps) {
+  const [mode, setMode] = useState<RegistryMode>('catalog');
+  const [query, setQuery] = useState('');
+  const [aisleFilter, setAisleFilter] = useState<AisleCategory | 'ALL'>('ALL');
+  const [onlyFavorites, setOnlyFavorites] = useState(false);
+
+  const filteredFoods = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return foods.filter((f) => {
+      if (onlyFavorites && !f.isFavorite) return false;
+      if (aisleFilter !== 'ALL' && f.aisle !== aisleFilter) return false;
+      if (!q) return true;
+      return f.name.toLowerCase().includes(q);
+    });
+  }, [foods, query, aisleFilter, onlyFavorites]);
+
+  const modeButtons: Array<{ id: RegistryMode; label: string; Icon: typeof BookOpen }> = [
+    { id: 'catalog', label: 'Catálogo', Icon: BookOpen },
+    { id: 'scanner', label: 'Escáner', Icon: QrCode },
+    { id: 'vision', label: 'Foto IA', Icon: Camera },
+    { id: 'voice', label: 'Voz', Icon: Mic },
+  ];
+
+  return (
+    <ViewStateWrapper
+      isLoading={isLoading}
+      error={error}
+      isEmpty={!isLoading && foods.length === 0}
+      emptyTitle="Catálogo de alimentos vacío"
+      emptyDescription="No se encontraron alimentos limpios cargados en IndexedDB."
+    >
+      <div className="space-y-4">
+        <div
+          role="tablist"
+          aria-label="Modos de registro Ojo Biónico"
+          className="grid grid-cols-4 gap-1.5 rounded-2xl border border-borderSubtle bg-surface p-1.5"
+        >
+          {modeButtons.map(({ id, label, Icon }) => {
+            const active = mode === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setMode(id)}
+                className={[
+                  'cockpit-transition flex min-h-[44px] flex-col items-center justify-center gap-0.5 rounded-xl px-1 text-[11px] font-bold',
+                  active
+                    ? 'bg-accentPrimary text-canvas'
+                    : 'text-textMuted hover:text-textPrimary',
+                ].join(' ')}
+              >
+                <Icon className="h-4 w-4" aria-hidden="true" />
+                <span>{label}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        {mode === 'scanner' && (
+          <ErrorBoundary moduleName="Escáner & Auditoría">
+            <BarcodeScannerPanel
+              blacklist={blacklist}
+              onSaveFoodToCatalog={onSaveFoodToCatalog}
+              onSaveAndLogFood={onSaveAndLogFood}
+            />
+          </ErrorBoundary>
+        )}
+
+        {mode === 'vision' && (
+          <ErrorBoundary moduleName="Visión IA Gemini">
+            <VisionPlatePanel
+              todayKey={todayKey}
+              onOpenSettings={onOpenSettings}
+              onOpenManualModal={onOpenNewMeal}
+              onRegisterMeals={onRegisterMeals}
+            />
+          </ErrorBoundary>
+        )}
+
+        {mode === 'voice' && (
+          <ErrorBoundary moduleName="Modo Cocina por Voz">
+            <VoiceKitchenPanel
+              todayKey={todayKey}
+              foods={foods}
+              onRegisterMeals={onRegisterMeals}
+            />
+          </ErrorBoundary>
+        )}
+
+        {mode === 'catalog' && (
+          <>
+            <section aria-label="Registro de ingestas de hoy" className="space-y-2">
+              <div className="flex items-center justify-between">
+                <h2 className="text-sm font-bold text-textPrimary">Registro Diario</h2>
+                <button
+                  type="button"
+                  onClick={onOpenNewMeal}
+                  className="cockpit-transition inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-accentPrimary px-3 text-xs font-bold text-canvas hover:brightness-110"
+                >
+                  <Plus className="h-4 w-4" aria-hidden="true" />
+                  Nueva Ingesta
+                </button>
+              </div>
+              <MealList
+                entries={meals}
+                onEdit={onEditMeal}
+                onDelete={onDeleteMeal}
+                onAddNew={onOpenNewMeal}
+              />
+            </section>
+
+            <section aria-label="Catálogo de alimentos limpios" className="space-y-3">
+              <div className="flex items-center justify-between">
+                <h2 className="text-sm font-bold text-textPrimary">Catálogo Base Limpio</h2>
+                <span className="tabular-nums font-mono text-xs text-accentAction">
+                  {filteredFoods.length} / {foods.length} ítems
+                </span>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <div className="relative flex-1">
+                  <Search
+                    className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-textMuted"
+                    aria-hidden="true"
+                  />
+                  <input
+                    type="search"
+                    placeholder="Buscar alimento..."
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                    className="min-h-[44px] w-full rounded-xl border border-borderSubtle bg-surface pl-9 pr-3 text-sm text-textPrimary placeholder:text-textMuted focus:border-accentPrimary focus:outline-none"
+                  />
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setOnlyFavorites((prev) => !prev)}
+                  aria-pressed={onlyFavorites}
+                  aria-label="Solo favoritos"
+                  className={[
+                    'cockpit-transition flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border',
+                    onlyFavorites
+                      ? 'border-accentPrimary bg-accentPrimary text-canvas'
+                      : 'border-borderSubtle bg-surface text-textMuted',
+                  ].join(' ')}
+                >
+                  <Star className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </div>
+
+              <div className="flex gap-1.5 overflow-x-auto pb-1">
+                {(Object.keys(AISLE_LABELS) as Array<AisleCategory | 'ALL'>).map((aisle) => (
+                  <button
+                    key={aisle}
+                    type="button"
+                    onClick={() => setAisleFilter(aisle)}
+                    className={[
+                      'cockpit-transition min-h-[44px] shrink-0 rounded-xl border px-3 text-xs font-semibold',
+                      aisleFilter === aisle
+                        ? 'border-accentPrimary bg-accentPrimary text-canvas'
+                        : 'border-borderSubtle bg-surface text-textMuted hover:text-textPrimary',
+                    ].join(' ')}
+                  >
+                    {AISLE_LABELS[aisle]}
+                  </button>
+                ))}
+              </div>
+
+              {filteredFoods.length === 0 ? (
+                <div className="rounded-2xl border border-borderSubtle bg-surface p-5 text-center text-xs text-textMuted">
+                  Ningún alimento coincide con el filtro actual.
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  {filteredFoods.map((food) => (
+                    <article
+                      key={food.id}
+                      className="flex items-center justify-between gap-2 rounded-2xl border border-borderSubtle bg-surface px-3.5 py-3"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5">
+                          <span
+                            className={[
+                              'rounded-md bg-elevated px-1.5 py-0.5 text-[10px] font-semibold',
+                              food.auditStatus === 'TOXIC'
+                                ? 'text-alert'
+                                : food.auditStatus === 'WARNING'
+                                  ? 'text-accentPrimary'
+                                  : 'text-accentAction',
+                            ].join(' ')}
+                          >
+                            {food.auditStatus}
+                          </span>
+                          <span className="truncate text-[11px] text-textMuted">
+                            {AISLE_LABELS[food.aisle]}
+                          </span>
+                        </div>
+                        <h3 className="mt-0.5 truncate text-sm font-semibold text-textPrimary">
+                          {food.name}
+                        </h3>
+                        <p className="tabular-nums mt-0.5 font-mono text-[11px] text-textMuted">
+                          100g: {food.macrosPer100g.calories} kcal ·{' '}
+                          <span className="text-protein">{food.macrosPer100g.protein}P</span>{' '}
+                          <span className="text-carbs">{food.macrosPer100g.carbs}C</span>{' '}
+                          <span className="text-fats">{food.macrosPer100g.fats}G</span>
+                        </p>
+                      </div>
+
+                      <div className="flex shrink-0 items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => onToggleFavorite(food)}
+                          aria-pressed={Boolean(food.isFavorite)}
+                          aria-label={`Favorito ${food.name}`}
+                          className={[
+                            'cockpit-transition flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-borderSubtle bg-elevated',
+                            food.isFavorite ? 'text-accentPrimary' : 'text-textMuted',
+                          ].join(' ')}
+                        >
+                          <Star
+                            className="h-4 w-4"
+                            fill={food.isFavorite ? 'currentColor' : 'none'}
+                            aria-hidden="true"
+                          />
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => onQuickLogFood(food)}
+                          aria-label={`Registrar ${food.name}`}
+                          className="cockpit-transition flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl bg-accentAction text-canvas hover:brightness-110"
+                        >
+                          <Plus className="h-4 w-4" aria-hidden="true" />
+                        </button>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              )}
+            </section>
+          </>
+        )}
+      </div>
+    </ViewStateWrapper>
+  );
+}
