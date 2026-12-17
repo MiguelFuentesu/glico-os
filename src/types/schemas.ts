@@ -90,6 +90,7 @@ export const foodItemSchema = z.object({
   auditStatus: z.enum(['CLEAN', 'WARNING', 'TOXIC']),
   flaggedIngredients: z.array(z.string().transform(sanitizeExternalText)).optional(),
   unitWeightGrams: z.number().min(1).max(5000).optional(),
+  unitLabel: z.string().transform(sanitizeExternalText).optional(),
   isFavorite: z.boolean().optional(),
   isCustom: z.boolean(),
   updatedAt: z.string().min(1),
@@ -282,6 +283,7 @@ export const customFoodFormSchema = z.object({
   fiber: z.coerce.number().min(0).max(100).optional(),
   sugars: z.coerce.number().min(0).max(100).optional(),
   unitWeightGrams: z.coerce.number().min(1).max(5000).optional(),
+  unitLabel: z.string().transform(sanitizeExternalText).optional(),
   ingredientsText: z.string().transform(sanitizeExternalText).optional(),
 });
 

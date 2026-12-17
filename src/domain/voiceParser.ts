@@ -1,5 +1,6 @@
 import type { FoodItem, MealWindow } from '../types/core';
 import { normalizeForAudit } from './foodAudit';
+import { getPrimaryUnitWeightGrams } from './portions';
 
 export interface ParsedVoiceMealItem {
   food: FoodItem;
@@ -18,6 +19,9 @@ const SPANISH_NUMBER_WORDS: Record<string, number> = {
   un: 1,
   uno: 1,
   una: 1,
+  medio: 0.5,
+  media: 0.5,
+  cuarto: 0.25,
   dos: 2,
   tres: 3,
   cuatro: 4,
@@ -245,7 +249,7 @@ export function parseSpanishVoiceCommand(
 
   // Split by comma, " y " (when followed by a number/quantity), or " mas "
   const segments = cleanedText
-    .split(/,|\bmas\b|\by\b(?=\s+(?:\d|un|uno|una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|quince|veinte|treinta|cuarenta|cincuenta|sesenta|setenta|ochenta|noventa|cien|ciento|doscientos|trescientos|cuatrocientos|quinientos|medio))/)
+    .split(/,|\bmas\b|\by\b(?=\s+(?:\d|un|uno|una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|quince|veinte|treinta|cuarenta|cincuenta|sesenta|setenta|ochenta|noventa|cien|ciento|doscientos|trescientos|cuatrocientos|quinientos|medio|media|cuarto))/)
     .map((s) => s.trim())
     .filter((s) => s.length > 0);
 
@@ -262,15 +266,16 @@ export function parseSpanishVoiceCommand(
       continue;
     }
 
+    const unitWeight = getPrimaryUnitWeightGrams(matchedFood);
     let grams = 100;
     if (quantity !== null && quantity > 0) {
-      if (!isExplicitWeightUnit && matchedFood.unitWeightGrams && quantity <= 20) {
-        grams = Math.round(quantity * matchedFood.unitWeightGrams);
+      if (!isExplicitWeightUnit && unitWeight && quantity <= 20) {
+        grams = Math.round(quantity * unitWeight);
       } else {
         grams = Math.round(quantity);
       }
-    } else if (matchedFood.unitWeightGrams) {
-      grams = matchedFood.unitWeightGrams;
+    } else if (unitWeight) {
+      grams = unitWeight;
     }
 
     items.push({

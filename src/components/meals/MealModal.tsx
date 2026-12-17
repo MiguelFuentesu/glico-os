@@ -1,8 +1,16 @@
 import { useMemo, useState, type FormEvent } from 'react';
-import { Globe, Plus, QrCode, Search, Star, X } from 'lucide-react';
+import { Globe, Plus, QrCode, Scale, Search, Star, X } from 'lucide-react';
 import { OFF_ODBL_ATTRIBUTION } from '../../data/defaultPresets';
 import { filterCatalogFoods, resolveSelectedFood } from '../../domain/foodSearch';
 import { calculateMacrosForGrams } from '../../domain/macros';
+import {
+  computeGramsFromPortion,
+  convertQuantityBetweenUnits,
+  formatPortionFraction,
+  getPortionOptionsForFood,
+  getPreferredUnitForFood,
+  type PortionUnitOption,
+} from '../../domain/portions';
 import { getCurrentHHMM } from '../../db/database';
 import { searchProductsByText } from '../../services/openFoodFacts';
 import { mealEntryFormSchema } from '../../types/schemas';
@@ -39,6 +47,15 @@ const WINDOW_OPTIONS: Array<{ value: MealWindow; label: string }> = [
   { value: 'SNACK', label: 'Snack' },
 ];
 
+const DEFAULT_GRAM_UNIT: PortionUnitOption = {
+  id: 'grams',
+  label: 'Gramos (g)',
+  shortLabel: 'g',
+  gramsPerUnit: 1,
+  isGramMode: true,
+  quickQuantities: [50, 100, 150, 200],
+};
+
 export function MealModal({
   isOpen,
   foods,
@@ -52,12 +69,22 @@ export function MealModal({
   onRequestBarcodeScanner,
   onSave,
 }: MealModalProps) {
+  const initialFood =
+    foods.find((f) => f.id === (editingEntry?.foodId ?? initialFoodId)) ?? foods[0];
+  const initialPreferredUnit =
+    !editingEntry && initialFood ? getPreferredUnitForFood(initialFood) : DEFAULT_GRAM_UNIT;
+
   const [search, setSearch] = useState('');
   const [onlyFavorites, setOnlyFavorites] = useState(false);
-  const [foodId, setFoodId] = useState(
-    editingEntry?.foodId ?? initialFoodId ?? foods[0]?.id ?? ''
+  const [foodId, setFoodId] = useState(initialFood?.id ?? '');
+  const [unitId, setUnitId] = useState<string>(initialPreferredUnit.id);
+  const [quantity, setQuantity] = useState<string>(
+    editingEntry
+      ? String(editingEntry.grams)
+      : initialPreferredUnit.isGramMode
+        ? '150'
+        : '1'
   );
-  const [grams, setGrams] = useState(String(editingEntry?.grams ?? 150));
   const [windowValue, setWindowValue] = useState<MealWindow>(
     editingEntry?.window ?? 'PRE_WORKOUT'
   );
@@ -82,21 +109,50 @@ export function MealModal({
     [filteredFoods, foodId]
   );
 
+  const portionOptions = useMemo(
+    () => (selectedFood ? getPortionOptionsForFood(selectedFood) : [DEFAULT_GRAM_UNIT]),
+    [selectedFood]
+  );
+
+  const activeUnit = useMemo(
+    () => portionOptions.find((opt) => opt.id === unitId) ?? portionOptions[0] ?? DEFAULT_GRAM_UNIT,
+    [portionOptions, unitId]
+  );
+
+  const effectiveGrams = useMemo(() => {
+    const parsedQty = Number(quantity.replace(',', '.'));
+    return computeGramsFromPortion(parsedQty, activeUnit.gramsPerUnit);
+  }, [quantity, activeUnit.gramsPerUnit]);
+
   const matchingPantryItem = useMemo(
     () => (selectedFood ? pantryItems.find((p) => p.foodId === selectedFood.id) ?? null : null),
     [pantryItems, selectedFood]
   );
 
   const previewMacros = useMemo(() => {
-    if (!selectedFood) return null;
-    const numericGrams = Number(grams);
-    if (!Number.isFinite(numericGrams) || numericGrams <= 0) return null;
-    return calculateMacrosForGrams(selectedFood.macrosPer100g, numericGrams);
-  }, [selectedFood, grams]);
+    if (!selectedFood || effectiveGrams <= 0) return null;
+    return calculateMacrosForGrams(selectedFood.macrosPer100g, effectiveGrams);
+  }, [selectedFood, effectiveGrams]);
 
   if (!isOpen) return null;
 
   const trimmedQuery = search.trim();
+
+  const applyFoodSelection = (food: FoodItem) => {
+    setFoodId(food.id);
+    if (!editingEntry) {
+      const pref = getPreferredUnitForFood(food);
+      setUnitId(pref.id);
+      setQuantity(pref.isGramMode ? '150' : '1');
+    }
+  };
+
+  const handleSelectUnit = (nextUnit: PortionUnitOption) => {
+    const parsedQty = Number(quantity.replace(',', '.'));
+    const converted = convertQuantityBetweenUnits(parsedQty, activeUnit, nextUnit);
+    setUnitId(nextUnit.id);
+    setQuantity(String(converted));
+  };
 
   const handleOnlineSearch = async () => {
     setOffError(null);
@@ -126,7 +182,7 @@ export function MealModal({
     }
     setOffResults([]);
     setSearch('');
-    setFoodId(food.id);
+    applyFoodSelection(food);
   };
 
   const handleSubmit = async (e: FormEvent) => {
@@ -142,7 +198,7 @@ export function MealModal({
 
     const parsed = mealEntryFormSchema.safeParse({
       foodId: selectedFood.id,
-      grams,
+      grams: effectiveGrams,
       window: windowValue,
       timestamp,
     });
@@ -381,7 +437,7 @@ export function MealModal({
                 <div
                   role="listbox"
                   aria-label="Alimentos coincidentes"
-                  className="max-h-44 space-y-1.5 overflow-y-auto rounded-xl border border-borderSubtle bg-canvas p-1.5"
+                  className="max-h-36 space-y-1.5 overflow-y-auto rounded-xl border border-borderSubtle bg-canvas p-1.5"
                 >
                   {filteredFoods.map((food) => {
                     const active = selectedFood?.id === food.id;
@@ -391,7 +447,7 @@ export function MealModal({
                         type="button"
                         role="option"
                         aria-selected={active}
-                        onClick={() => setFoodId(food.id)}
+                        onClick={() => applyFoodSelection(food)}
                         className={[
                           'cockpit-transition flex min-h-[44px] w-full items-center justify-between gap-2 rounded-lg border px-2.5 py-2 text-left',
                           active
@@ -423,17 +479,83 @@ export function MealModal({
               )}
             </div>
 
+            {selectedFood && (
+              <div className="space-y-2 rounded-xl border border-borderSubtle bg-elevated/40 p-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1 text-xs font-medium text-textMuted">
+                    <Scale className="h-3.5 w-3.5 text-accentPrimary" aria-hidden="true" />
+                    Medida / Porción
+                  </span>
+                  {!activeUnit.isGramMode && effectiveGrams > 0 && (
+                    <span className="tabular-nums font-mono text-xs font-bold text-accentPrimary">
+                      ≈ {effectiveGrams} g (aprox.)
+                    </span>
+                  )}
+                </div>
+
+                <div className="flex gap-1.5 overflow-x-auto pb-0.5">
+                  {portionOptions.map((opt) => {
+                    const selected = activeUnit.id === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => handleSelectUnit(opt)}
+                        className={[
+                          'cockpit-transition min-h-[40px] shrink-0 rounded-lg border px-2.5 text-[11px] font-semibold',
+                          selected
+                            ? 'border-accentPrimary bg-accentPrimary text-canvas'
+                            : 'border-borderSubtle bg-canvas text-textMuted hover:text-textPrimary',
+                        ].join(' ')}
+                      >
+                        {opt.label}
+                        {!opt.isGramMode && (
+                          <span className="ml-1 font-mono opacity-80">
+                            (~{opt.gramsPerUnit}g)
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="flex flex-wrap gap-1.5">
+                  {activeUnit.quickQuantities.map((presetQty) => (
+                    <button
+                      key={presetQty}
+                      type="button"
+                      onClick={() => setQuantity(String(presetQty))}
+                      className={[
+                        'cockpit-transition tabular-nums min-h-[38px] flex-1 rounded-lg border px-2 font-mono text-xs font-bold',
+                        Number(quantity.replace(',', '.')) === presetQty
+                          ? 'border-accentAction bg-accentAction text-canvas'
+                          : 'border-borderSubtle bg-canvas text-textPrimary hover:border-accentAction/60',
+                      ].join(' ')}
+                    >
+                      {activeUnit.isGramMode
+                        ? `${presetQty} g`
+                        : `${formatPortionFraction(presetQty)} ${activeUnit.shortLabel}`}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
             <div className="grid grid-cols-2 gap-3">
               <label className="block">
-                <span className="text-xs font-medium text-textMuted">Gramos (g)</span>
+                <span className="text-xs font-medium text-textMuted">
+                  {activeUnit.isGramMode
+                    ? 'Gramos (g)'
+                    : `Cantidad (${activeUnit.shortLabel})`}
+                </span>
                 <input
                   type="number"
                   inputMode="decimal"
-                  step="1"
-                  min="1"
+                  step="any"
+                  min={activeUnit.isGramMode ? '1' : '0.1'}
                   max="3000"
-                  value={grams}
-                  onChange={(e) => setGrams(e.target.value)}
+                  value={quantity}
+                  onChange={(e) => setQuantity(e.target.value)}
                   required
                   className="tabular-nums mt-1 min-h-[44px] w-full rounded-xl border border-borderSubtle bg-canvas px-3 font-mono text-sm text-textPrimary focus:border-accentPrimary focus:outline-none"
                 />
@@ -467,30 +589,37 @@ export function MealModal({
             </label>
 
             {previewMacros && (
-              <div className="grid grid-cols-4 gap-2 rounded-xl border border-borderSubtle bg-elevated/70 p-2.5 text-center">
-                <div>
-                  <p className="text-[10px] text-textMuted">Kcal</p>
-                  <p className="tabular-nums font-mono text-xs font-bold text-textPrimary">
-                    {previewMacros.calories}
+              <div className="space-y-1.5 rounded-xl border border-borderSubtle bg-elevated/70 p-2.5">
+                {!activeUnit.isGramMode && (
+                  <p className="text-center font-mono text-[10px] text-textMuted tabular-nums">
+                    Cálculo sobre {effectiveGrams} g aproximados ({selectedFood?.name})
                   </p>
-                </div>
-                <div>
-                  <p className="text-[10px] text-protein">Prot</p>
-                  <p className="tabular-nums font-mono text-xs font-bold text-protein">
-                    {previewMacros.protein}g
-                  </p>
-                </div>
-                <div>
-                  <p className="text-[10px] text-carbs">Carb</p>
-                  <p className="tabular-nums font-mono text-xs font-bold text-carbs">
-                    {previewMacros.carbs}g
-                  </p>
-                </div>
-                <div>
-                  <p className="text-[10px] text-fats">Grasa</p>
-                  <p className="tabular-nums font-mono text-xs font-bold text-fats">
-                    {previewMacros.fats}g
-                  </p>
+                )}
+                <div className="grid grid-cols-4 gap-2 text-center">
+                  <div>
+                    <p className="text-[10px] text-textMuted">Kcal</p>
+                    <p className="tabular-nums font-mono text-xs font-bold text-textPrimary">
+                      {previewMacros.calories}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-[10px] text-protein">Prot</p>
+                    <p className="tabular-nums font-mono text-xs font-bold text-protein">
+                      {previewMacros.protein}g
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-[10px] text-carbs">Carb</p>
+                    <p className="tabular-nums font-mono text-xs font-bold text-carbs">
+                      {previewMacros.carbs}g
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-[10px] text-fats">Grasa</p>
+                    <p className="tabular-nums font-mono text-xs font-bold text-fats">
+                      {previewMacros.fats}g
+                    </p>
+                  </div>
                 </div>
               </div>
             )}
@@ -520,7 +649,7 @@ export function MealModal({
 
             <button
               type="submit"
-              disabled={saving || !selectedFood}
+              disabled={saving || !selectedFood || effectiveGrams <= 0}
               className="cockpit-transition min-h-[48px] w-full rounded-xl bg-accentAction px-4 py-3 text-sm font-bold text-canvas hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {saving ? 'Guardando...' : editingEntry ? 'Actualizar Ingesta' : 'Confirmar Ingesta'}

@@ -43,6 +43,20 @@ describe('voiceParser Spanish local parser ($0, 0 AI tokens)', () => {
     expect(result.items[1].grams).toBe(20);
   });
 
+  it('supports fractional spoken portions like "media manzana y medio huevo"', () => {
+    const result = parseSpanishVoiceCommand(
+      'media manzana y medio huevo en el snack',
+      DEFAULT_CLEAN_FOODS
+    );
+
+    expect(result.window).toBe('SNACK');
+    expect(result.items).toHaveLength(2);
+    expect(result.items[0].food.id).toBe('seed-manzana-fresca');
+    expect(result.items[0].grams).toBe(80);
+    expect(result.items[1].food.id).toBe('seed-huevo-entero');
+    expect(result.items[1].grams).toBe(28);
+  });
+
   it('reports unmatched segments gracefully', () => {
     const result = parseSpanishVoiceCommand(
       '100 gramos de comida espacial desconocida',

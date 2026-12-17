@@ -69,6 +69,7 @@ export interface FoodItem {
   auditStatus: 'CLEAN' | 'WARNING' | 'TOXIC';
   flaggedIngredients?: string[];
   unitWeightGrams?: number;
+  unitLabel?: string;
   isFavorite?: boolean;
   isCustom: boolean;
   updatedAt: string;

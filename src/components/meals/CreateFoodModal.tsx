@@ -59,6 +59,7 @@ export function CreateFoodModal({
   const [fiber, setFiber] = useState('');
   const [sugars, setSugars] = useState('');
   const [unitWeightGrams, setUnitWeightGrams] = useState('');
+  const [unitLabel, setUnitLabel] = useState('');
   const [ingredientsText, setIngredientsText] = useState('');
 
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
@@ -133,6 +134,7 @@ export function CreateFoodModal({
       fiber: fiber.trim() === '' ? undefined : fiber,
       sugars: sugars.trim() === '' ? undefined : sugars,
       unitWeightGrams: unitWeightGrams.trim() === '' ? undefined : unitWeightGrams,
+      unitLabel: unitLabel.trim() === '' ? undefined : unitLabel,
       ingredientsText: ingredientsText.trim() === '' ? undefined : ingredientsText,
     });
 
@@ -159,6 +161,7 @@ export function CreateFoodModal({
       auditStatus: audit.auditStatus,
       flaggedIngredients: audit.flaggedIngredients,
       unitWeightGrams: parsed.data.unitWeightGrams,
+      unitLabel: parsed.data.unitLabel,
       isFavorite: false,
       isCustom: true,
       updatedAt: new Date().toISOString(),
@@ -402,14 +405,27 @@ export function CreateFoodModal({
             </label>
 
             <label className="block">
-              <span className="text-xs font-medium text-textMuted">Porción envase g (opc.)</span>
+              <span className="text-xs font-medium text-textMuted">Medida casera (opc.)</span>
+              <input
+                type="text"
+                value={unitLabel}
+                onChange={(e) => setUnitLabel(e.target.value)}
+                placeholder="Ej. unidad, rebanada, cda"
+                className="mt-1 min-h-[44px] w-full rounded-xl border border-borderSubtle bg-canvas px-3 text-xs text-textPrimary focus:border-accentPrimary focus:outline-none"
+              />
+            </label>
+
+            <label className="col-span-2 block">
+              <span className="text-xs font-medium text-textMuted">
+                Peso aprox. por unidad/porción g (opc.)
+              </span>
               <input
                 type="number"
                 inputMode="numeric"
                 min="1"
                 value={unitWeightGrams}
                 onChange={(e) => setUnitWeightGrams(e.target.value)}
-                placeholder="Ej. 60"
+                placeholder="Ej. 60 g"
                 className="tabular-nums mt-1 min-h-[44px] w-full rounded-xl border border-borderSubtle bg-canvas px-3 font-mono text-sm text-textPrimary focus:border-accentPrimary focus:outline-none"
               />
             </label>
