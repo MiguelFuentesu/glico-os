@@ -129,10 +129,10 @@ export function MealModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="meal-modal-title"
-      className="fixed inset-0 z-50 flex items-end justify-center bg-canvas/85 p-2 sm:items-center"
+      className="fixed inset-0 z-50 flex flex-col items-center justify-end overflow-hidden bg-canvas/85 px-2 pt-[calc(0.75rem+env(safe-area-inset-top))] pb-[calc(0.5rem+env(safe-area-inset-bottom)+var(--keyboard-inset,0px))] sm:justify-center"
     >
-      <div className="max-h-[92vh] w-full max-w-md overflow-y-auto rounded-2xl border border-borderSubtle bg-surface p-4 text-textPrimary">
-        <div className="flex items-center justify-between border-b border-borderSubtle pb-3">
+      <div className="flex max-h-full w-full max-w-md flex-col overflow-hidden rounded-2xl border border-borderSubtle bg-surface text-textPrimary">
+        <div className="flex shrink-0 items-center justify-between border-b border-borderSubtle px-4 py-3">
           <h2 id="meal-modal-title" className="text-base font-bold text-textPrimary">
             {editingEntry ? 'Editar Ingesta' : 'Registrar Ingesta'}
           </h2>
@@ -146,7 +146,8 @@ export function MealModal({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="mt-3 space-y-3">
+        <div className="modal-scroll-body flex-1 overflow-y-auto px-4 py-3">
+          <form onSubmit={handleSubmit} className="space-y-3 pb-6">
           <div className="flex items-center gap-2">
             <div className="relative flex-1">
               <Search
@@ -296,6 +297,7 @@ export function MealModal({
             {saving ? 'Guardando...' : editingEntry ? 'Actualizar Ingesta' : 'Confirmar Ingesta'}
           </button>
         </form>
+        </div>
       </div>
     </div>
   );

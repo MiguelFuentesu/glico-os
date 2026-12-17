@@ -16,6 +16,23 @@
   --semantic-fats: #C084FC;
   --semantic-alert: #FB7185;
   --target-band: rgba(16, 185, 129, 0.12);
+  --keyboard-inset: 0px;
+}
+
+input,
+textarea,
+select {
+  scroll-margin-block: 96px;
+}
+
+.modal-scroll-body {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  scroll-padding-block: 80px;
+}
+
+html[data-keyboard-open='true'] nav[aria-label='Navegación principal'] {
+  display: none;
 }
 
 html,

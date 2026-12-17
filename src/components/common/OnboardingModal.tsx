@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { ShieldAlert, CheckCircle2 } from 'lucide-react';
 import { NO_SAMD_DISCLAIMER } from '../../data/defaultPresets';
 import { onboardingProfileSchema } from '../../types/schemas';
@@ -29,6 +29,14 @@ export function OnboardingModal({ profile, onComplete }: OnboardingModalProps) {
   const [accepted, setAccepted] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, []);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -85,10 +93,10 @@ export function OnboardingModal({ profile, onComplete }: OnboardingModalProps) {
       role="dialog"
       aria-modal="true"
       aria-labelledby="onboarding-title"
-      className="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-canvas/95 p-3 sm:items-center"
+      className="fixed inset-0 z-50 flex flex-col items-center justify-center overflow-hidden bg-canvas/95 px-3 pt-[calc(0.75rem+env(safe-area-inset-top))] pb-[calc(0.75rem+env(safe-area-inset-bottom)+var(--keyboard-inset,0px))]"
     >
-      <div className="w-full max-w-md rounded-2xl border border-borderSubtle bg-surface p-5 text-textPrimary shadow-lg">
-        <div className="flex items-start gap-3">
+      <div className="flex max-h-full w-full max-w-md flex-col overflow-hidden rounded-2xl border border-borderSubtle bg-surface text-textPrimary shadow-lg">
+        <div className="flex shrink-0 items-start gap-3 border-b border-borderSubtle px-5 py-4">
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-elevated text-accentPrimary">
             <ShieldAlert className="h-5 w-5" aria-hidden="true" />
           </div>
@@ -102,11 +110,12 @@ export function OnboardingModal({ profile, onComplete }: OnboardingModalProps) {
           </div>
         </div>
 
-        <div className="mt-4 rounded-xl border border-accentPrimary/35 bg-elevated p-3.5 text-xs leading-relaxed text-textPrimary">
-          {NO_SAMD_DISCLAIMER}
-        </div>
+        <div className="modal-scroll-body flex-1 overflow-y-auto px-5 py-4">
+          <div className="rounded-xl border border-accentPrimary/35 bg-elevated p-3.5 text-xs leading-relaxed text-textPrimary">
+            {NO_SAMD_DISCLAIMER}
+          </div>
 
-        <form onSubmit={handleSubmit} className="mt-4 space-y-3">
+          <form onSubmit={handleSubmit} className="mt-4 space-y-3 pb-6">
           <div className="grid grid-cols-2 gap-3">
             <label className="col-span-2 block">
               <span className="text-xs font-medium text-textMuted">Alias local</span>
@@ -124,6 +133,7 @@ export function OnboardingModal({ profile, onComplete }: OnboardingModalProps) {
               <span className="text-xs font-medium text-textMuted">Peso (kg)</span>
               <input
                 type="number"
+                inputMode="decimal"
                 step="0.1"
                 value={weightKg}
                 onChange={(e) => setWeightKg(e.target.value)}
@@ -136,6 +146,7 @@ export function OnboardingModal({ profile, onComplete }: OnboardingModalProps) {
               <span className="text-xs font-medium text-textMuted">Estatura (cm)</span>
               <input
                 type="number"
+                inputMode="numeric"
                 step="1"
                 value={heightCm}
                 onChange={(e) => setHeightCm(e.target.value)}
@@ -148,6 +159,7 @@ export function OnboardingModal({ profile, onComplete }: OnboardingModalProps) {
               <span className="text-xs font-medium text-textMuted">Cintura cm (opc.)</span>
               <input
                 type="number"
+                inputMode="decimal"
                 step="0.5"
                 placeholder="Ej. 88"
                 value={waistCm}
@@ -160,6 +172,7 @@ export function OnboardingModal({ profile, onComplete }: OnboardingModalProps) {
               <span className="text-xs font-medium text-textMuted">% Grasa (opc.)</span>
               <input
                 type="number"
+                inputMode="decimal"
                 step="0.1"
                 placeholder="Ej. 18.0"
                 value={bodyFatPercent}
@@ -172,6 +185,7 @@ export function OnboardingModal({ profile, onComplete }: OnboardingModalProps) {
               <span className="text-xs font-medium text-textMuted">Grasa visceral (opc.)</span>
               <input
                 type="number"
+                inputMode="numeric"
                 min="1"
                 max="30"
                 placeholder="1–30"
@@ -198,6 +212,7 @@ export function OnboardingModal({ profile, onComplete }: OnboardingModalProps) {
               </span>
               <input
                 type="number"
+                inputMode="numeric"
                 min="15"
                 max="240"
                 value={workoutDurationMin}
@@ -235,6 +250,7 @@ export function OnboardingModal({ profile, onComplete }: OnboardingModalProps) {
             {submitting ? 'Guardando...' : 'Iniciar Cockpit Local'}
           </button>
         </form>
+        </div>
       </div>
     </div>
   );

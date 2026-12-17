@@ -25,6 +25,7 @@ import { MealModal } from './components/meals/MealModal';
 import { ByokSettingsModal } from './components/settings/ByokSettingsModal';
 import { DEFAULT_BLACKLISTED_INGREDIENTS } from './data/defaultBlacklist';
 import { useAndroidBackButton } from './hooks/useAndroidBackButton';
+import { useMobileKeyboardFocus } from './hooks/useMobileKeyboardFocus';
 import { CockpitView } from './views/CockpitView';
 import { MealsRegistryView, type RegistryMode } from './views/MealsRegistryView';
 import { PantryView, type PantryTabMode } from './views/PantryView';
@@ -288,6 +289,8 @@ export function App() {
     onResetSubTab: resetActiveSubTab,
     onGoCockpit: () => setActiveTab('cockpit'),
   });
+
+  useMobileKeyboardFocus();
 
   return (
     <AppShell

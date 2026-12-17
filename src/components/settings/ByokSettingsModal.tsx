@@ -150,10 +150,10 @@ export function ByokSettingsModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="byok-settings-title"
-      className="fixed inset-0 z-50 flex items-end justify-center bg-canvas/90 p-2 sm:items-center"
+      className="fixed inset-0 z-50 flex flex-col items-center justify-end overflow-hidden bg-canvas/90 px-2 pt-[calc(0.75rem+env(safe-area-inset-top))] pb-[calc(0.5rem+env(safe-area-inset-bottom)+var(--keyboard-inset,0px))] sm:justify-center"
     >
-      <div className="max-h-[92vh] w-full max-w-md overflow-y-auto rounded-2xl border border-borderSubtle bg-surface p-4 text-textPrimary">
-        <div className="flex items-center justify-between border-b border-borderSubtle pb-3">
+      <div className="flex max-h-full w-full max-w-md flex-col overflow-hidden rounded-2xl border border-borderSubtle bg-surface text-textPrimary">
+        <div className="flex shrink-0 items-center justify-between border-b border-borderSubtle px-4 py-3">
           <div className="flex items-center gap-2">
             <KeyRound className="h-5 w-5 text-accentPrimary" aria-hidden="true" />
             <div>
@@ -176,7 +176,8 @@ export function ByokSettingsModal({
           </button>
         </div>
 
-        <form onSubmit={handleSaveCredentials} className="mt-4 space-y-3">
+        <div className="modal-scroll-body flex-1 overflow-y-auto px-4 py-4 pb-6">
+        <form onSubmit={handleSaveCredentials} className="space-y-3">
           <div className="flex items-center gap-2 rounded-xl border border-accentAction/30 bg-elevated/60 p-3 text-xs text-textPrimary">
             <ShieldCheck className="h-4 w-4 shrink-0 text-accentAction" aria-hidden="true" />
             <span>
@@ -329,6 +330,7 @@ export function ByokSettingsModal({
             {statusMsg}
           </p>
         )}
+        </div>
       </div>
     </div>
   );
