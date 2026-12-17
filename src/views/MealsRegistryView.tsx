@@ -34,7 +34,7 @@ interface MealsRegistryViewProps {
     timestamp: string;
   }) => Promise<void>;
   onRegisterMeals: (entries: MealEntry[]) => Promise<void>;
-  onOpenCreateFood: (initialName?: string) => void;
+  onOpenCreateFood: (initialName?: string, initialBarcode?: string) => void;
 }
 
 const AISLE_LABELS: Record<AisleCategory | 'ALL', string> = {
@@ -159,9 +159,11 @@ export function MealsRegistryView({
         {mode === 'scanner' && (
           <ErrorBoundary moduleName="Escáner & Auditoría">
             <BarcodeScannerPanel
+              foods={foods}
               blacklist={blacklist}
               onSaveFoodToCatalog={onSaveFoodToCatalog}
               onSaveAndLogFood={onSaveAndLogFood}
+              onCreateFromBarcode={(code) => onOpenCreateFood('', code)}
             />
           </ErrorBoundary>
         )}

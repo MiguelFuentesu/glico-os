@@ -120,7 +120,10 @@ export async function fetchProductByBarcode(
   if (!response.ok) {
     return {
       ok: false,
-      error: `Open Food Facts respondió HTTP ${response.status}.`,
+      error:
+        response.status === 404
+          ? `Producto ${barcode} no registrado en Open Food Facts. Puedes crearlo con Foto de Etiqueta (OCR offline) y quedará guardado para futuros escaneos.`
+          : `Open Food Facts respondió HTTP ${response.status}.`,
     };
   }
 
@@ -145,7 +148,7 @@ export async function fetchProductByBarcode(
   if (parsed.data.status !== 1 || !parsed.data.product) {
     return {
       ok: false,
-      error: `Producto ${barcode} no encontrado en Open Food Facts.`,
+      error: `Producto ${barcode} no encontrado en Open Food Facts. Puedes crearlo con Foto de Etiqueta (OCR offline).`,
     };
   }
 

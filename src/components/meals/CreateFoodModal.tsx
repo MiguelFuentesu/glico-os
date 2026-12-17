@@ -18,6 +18,7 @@ import type { AisleCategory, FoodItem } from '../../types/core';
 interface CreateFoodModalProps {
   isOpen: boolean;
   initialName?: string;
+  initialBarcode?: string;
   blacklist: string[];
   onClose: () => void;
   onSaveFood: (food: FoodItem) => Promise<void>;
@@ -38,6 +39,7 @@ const AISLE_OPTIONS: Array<{ value: AisleCategory; label: string }> = [
 export function CreateFoodModal({
   isOpen,
   initialName = '',
+  initialBarcode = '',
   blacklist,
   onClose,
   onSaveFood,
@@ -50,6 +52,7 @@ export function CreateFoodModal({
   const uploadInputRef = useRef<HTMLInputElement | null>(null);
 
   const [name, setName] = useState(initialName);
+  const [barcode, setBarcode] = useState(initialBarcode);
   const [brand, setBrand] = useState('');
   const [aisle, setAisle] = useState<AisleCategory>('DESPENSA_SECOS');
   const [calories, setCalories] = useState('');
@@ -72,7 +75,8 @@ export function CreateFoodModal({
   useEffect(() => {
     if (!isOpen) return;
     setName(initialName);
-  }, [isOpen, initialName]);
+    setBarcode(initialBarcode);
+  }, [isOpen, initialName, initialBarcode]);
 
   const liveAudit = useMemo(
     () => auditIngredients(ingredientsText, blacklist),
@@ -143,9 +147,11 @@ export function CreateFoodModal({
       return;
     }
 
+    const cleanBarcode = barcode.trim();
     const audit = auditIngredients(parsed.data.ingredientsText, blacklist);
     const newFood: FoodItem = {
       id: `custom-${crypto.randomUUID().slice(0, 8)}`,
+      barcode: cleanBarcode.length > 0 ? cleanBarcode : undefined,
       name: parsed.data.name,
       brand: parsed.data.brand,
       aisle: parsed.data.aisle,

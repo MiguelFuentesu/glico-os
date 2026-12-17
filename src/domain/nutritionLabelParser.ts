@@ -53,11 +53,23 @@ function detectServingSizeGrams(normalizedLines: string[]): number | undefined {
   for (const line of normalizedLines) {
     const low = stripAccentsLower(line);
     if (!/\b(porcion|tamano de la porcion|serving size)\b/.test(low)) continue;
-    const match = low.match(/(\d+(?:\.\d+)?)\s*(g|gr|ml)\b/);
-    if (match) {
-      const val = Number(match[1]);
+    if (/\bporciones\s+por\s+envase\b/.test(low)) continue;
+
+    // 1. Standard format: "Porcion: 60 g" or "Porcion 200 ml"
+    const standardMatch = low.match(/(\d+(?:\.\d+)?)\s*(g|gr|ml)\b/);
+    if (standardMatch) {
+      const val = Number(standardMatch[1]);
       if (Number.isFinite(val) && val >= 1 && val <= 5000) {
         return Math.round(val);
+      }
+    }
+
+    // 2. Unit-in-parentheses format: "Porcion: 1 1/2 cucharadas de mezcla en polvo (g) | 16"
+    if (/\((g|gr|ml)\)/.test(low)) {
+      const parenIdx = low.search(/\((g|gr|ml)\)/);
+      const tailNums = extractNumbers(low.slice(parenIdx));
+      if (tailNums.length > 0 && tailNums[0] >= 1 && tailNums[0] <= 5000) {
+        return Math.round(tailNums[0]);
       }
     }
   }
@@ -86,8 +98,21 @@ function detectColumnLayout(normalizedLines: string[]): {
 } {
   for (const line of normalizedLines) {
     const low = stripAccentsLower(line);
-    const idx100 = low.search(/\b100\s*(g|gr|ml)\b/);
-    if (idx100 === -1) continue;
+    // Ignore preparation notes like "(Mezcla preparada con 100 ml de agua equivale a ...)"
+    if (/\b(agua|leche|equivale|preparada|listo para consumo)\b/.test(low)) {
+      continue;
+    }
+
+    const match100 = low.match(/\b(?:por|cada|en)\s+100\s*(g|gr|ml)\b|\b100\s*(g|gr|ml)\b/);
+    if (!match100) continue;
+
+    // Require header-like context or explicit "por/cada 100g"
+    const isExplicitColumnHeader =
+      /\b(?:por|cada|en)\s+100\s*(g|gr|ml)\b/.test(low) ||
+      /\b(porcion|serving|% vd|%vd)\b/.test(low);
+    if (!isExplicitColumnHeader) continue;
+
+    const idx100 = match100.index ?? 0;
     const idxPorcion = low.search(/\b(porcion|serving)\b/);
     if (idxPorcion !== -1 && idxPorcion < idx100) {
       return { has100gHeader: true, col100Index: 1 };
@@ -123,7 +148,8 @@ export function parseNutritionLabelText(rawText: string): ParsedNutritionLabel {
 
     if (
       calories === undefined &&
-      /\b(energia|valor energetico|calorias|energy|calories|kcal)\b/.test(low)
+      /\b(energia|valor energetico|calorias|energy|calories|kcal)\b/.test(low) &&
+      !/\bdieta\s+de\s+2000\b/.test(low)
     ) {
       const kcalMatches = Array.from(
         line.matchAll(/(\d+(?:\.\d+)?)\s*kcal\b/gi),
@@ -132,7 +158,10 @@ export function parseNutritionLabelText(rawText: string): ParsedNutritionLabel {
       if (kcalMatches.length > 0) {
         calories = pickColumnValue(kcalMatches, col100Index);
       } else {
-        const afterLabel = line.replace(/^.*?\b(?:energia|valor energetico|calorias|energy|calories)\b\s*:?/i, '');
+        const afterLabel = line.replace(
+          /^.*?\b(?:energia|valor energetico|calorias|energy|calories)\b\s*:?/i,
+          ''
+        );
         const nums = extractNumbers(afterLabel);
         const picked = pickColumnValue(nums, col100Index);
         if (picked !== undefined) {
@@ -183,9 +212,12 @@ export function parseNutritionLabelText(rawText: string): ParsedNutritionLabel {
       continue;
     }
 
-    if (fiber === undefined && /\b(fibra(\s+dietetica)?|dietary\s+fiber)\b/.test(low)) {
+    if (
+      fiber === undefined &&
+      /\b(fibra(\s+(dietetica|alimentaria|total))?|dietary\s+fiber)\b/.test(low)
+    ) {
       const afterLabel = line.replace(
-        /^.*?\b(?:fibra(?:\s+dietetica)?|dietary\s+fiber)\b\s*:?/i,
+        /^.*?\b(?:fibra(?:\s+(?:dietetica|alimentaria|total))?|dietary\s+fiber)\b\s*:?/i,
         ''
       );
       const picked = pickColumnValue(extractNumbers(afterLabel), col100Index);

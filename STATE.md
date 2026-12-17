@@ -2,7 +2,7 @@
 
 **Última actualización:** 2026-12-17
 **Repositorio:** `C:\dev\glico-os` (público: `https://github.com/MiguelFuentesu/glico-os`; rama `main`)
-**Estado Actual:** **GLICO OS v2.2.1 (`com.glicoos.app` `versionCode 6` — 100% Sin API Keys) — COMPLETADA** (19 archivos / 75 tests PASS, `tsc --noEmit` PASS, `qa:static` PASS, `build` PWA PASS, `cap sync android` PASS).
+**Estado Actual:** **GLICO OS v2.3.0 (`com.glicoos.app` `versionCode 7` — 100% Sin API Keys) — COMPLETADA** (20 archivos / 79 tests PASS, `tsc --noEmit` PASS, `qa:static` PASS, `build` PWA PASS, `cap sync android` PASS).
 
 ---
 
@@ -77,6 +77,9 @@ Precedencia normativa estricta aplicada en todo el repositorio: **`03_DESIGN_SEC
 - **ADR-017 — Sistema de Medidas Caseras y Fracciones con Equivalencia en Gramos:**
   Se incorporó `unitLabel?: string` en `FoodItem` (`src/types/core.ts` / `schemas.ts` / `CreateFoodModal.tsx`) y el motor puro `src/domain/portions.ts` con presets por ítem e inferencia por palabra clave (`Unidad (huevo ~55g)`, `Unidad (manzana ~160g)`, `Unidad (palta ~140g)`, `Scoop`, `Rebanada`, `Lata`, `Pote`, `Cucharada`, `Taza`, `Gramos (g)`). En `MealModal.tsx` el usuario elige cualquier medida y fracciones en 1 toque (`¼`, `½`, `1`, `1½`, `2`) viendo el equivalente aproximado en gramos (`≈ X g`) y macros en vivo; `voiceParser.ts` suma soporte para `medio`/`media`/`cuarto` (*"media manzana y medio huevo"*), con `versionCode 6` / `versionName "2.2.1"`.
 
+- **ADR-018 — OCR Geométrico por Filas, Dictado Nativo Android, Sensor de Pasos Hardware, Recuperación PLU y Chef Tetris Histórico con Presupuesto:**
+  Se implementaron 4 capacidades nativas y de producto en `v2.3.0` (`versionCode 7`): (1) `NutritionOcrPlugin.java` reconstruye filas horizontales agrupando líneas ML Kit por centro vertical (`boundingBox`) antes de enviarlas a `nutritionLabelParser.ts` (corrigiendo la detección de porción `(g) 16` e ignorando notas tipo `"con 100 ml de agua"` para normalizar tablas sin columna de 100 g); (2) `NativeSpeechPlugin.java` + `deviceSpeech.ts` habilitan dictado por voz nativo vía `RecognizerIntent` en Android; (3) `DeviceStepsPlugin.java` + `deviceSteps.ts` leen el podómetro hardware (`Sensor.TYPE_STEP_COUNTER`, permiso `ACTIVITY_RECOGNITION`) con línea base diaria en `SharedPreferences` y botón de sincronización en `TelemetryBars`; (4) `barcodeSchema` (`4–14` dígitos) + `BarcodeScannerPanel` consultan primero el catálogo local y ofrecen botón directo a `CreateFoodModal` con el código escaneado si falta en Open Food Facts; y (5) `src/domain/smartChef.ts` + `MacroChefPanel.tsx` analizan lo ingerido hoy, ventanas faltantes e historial de 30 días para proponer recetas con **Despensa**, platos a **Comprar y Cocinar** (delta exacto vs. despensa) y **Comida Rápida / Pedir** en dos niveles (`Económico · Acuenta` vs. `Exclusivo · Jumbo`).
+
 ---
 
 ## 3. Matriz de Cumplimiento QA-01 a QA-08
@@ -87,7 +90,7 @@ Precedencia normativa estricta aplicada en todo el repositorio: **`03_DESIGN_SEC
 | **QA-02** | Sistema Visual 60-30-10 (sin `#000000`/`#FFFFFF`) | `PASS` | `npm run qa:static` (0 violaciones en `index.html`/`src/`); `ic_launcher_background.xml` corregido a `#0B0F17`; colores Tufte/Recharts alineados (`#F59E0B`, `#10B981`, `#38BDF8`, `#94A3B8`, `rgba(16, 185, 129, 0.12)`) |
 | **QA-03** | Accesibilidad WCAG (AA/AAA + `prefers-reduced-motion`) | `PASS` | `@media (prefers-reduced-motion: reduce)` en `src/index.css`; `#F1F5F9` sobre `#0B0F17`/`#121826` y `text-canvas` (`#0B0F17`) sobre CTAs `#F59E0B`/`#10B981` |
 | **QA-04** | Tipografía Tabular (`JetBrains Mono` + `tabular-nums`) | `PASS` | `npm run qa:static` verificó `tabular-nums` en `src/index.css`; ejes Recharts en `JetBrains Mono`; métricas clínicas con `tabular-nums` |
-| **QA-05** | Seguridad AppSec (Zod `safeParse` + Error Boundaries + sin XSS) | `PASS` | 19 archivos / 75 tests Vitest PASS (`portions`, `nutritionLabelParser`, `foodSearch`, `notificationSchedule`, `openFoodFacts` búsqueda, `keyboardScroll`, `navigationBack`, `telemetry`, etc.); `ErrorBoundary` por vista y sub-panel; `qa:static` 0 sinks XSS |
+| **QA-05** | Seguridad AppSec (Zod `safeParse` + Error Boundaries + sin XSS) | `PASS` | 20 archivos / 79 tests Vitest PASS (`smartChef`, `portions`, `nutritionLabelParser`, `foodSearch`, `notificationSchedule`, `openFoodFacts`, `keyboardScroll`, `navigationBack`, `telemetry`, etc.); `ErrorBoundary` por vista y sub-panel; `qa:static` 0 sinks XSS |
 | **QA-06** | Privacidad & Cero Secretos (cero claves/tokens en consola/exportación/repo) | `PASS` | `backup.test.ts` verifica exportación/importación íntegra sin secretos; `0` API keys requeridas en toda la app; `0` PII en código/docs |
 | **QA-07** | Resiliencia de UI (Empty + Skeleton + Error Boundary) | `PASS` | `ViewStateWrapper` + `ErrorBoundary` en las 4 vistas y en `Métricas`, `Alertas` y `Datos` |
 | **QA-08** | Ergonomía Móvil (`375x812px`, `overflow-x`, tap `>=44px`, Tufte) | `PASS (con nota de entorno)` | `BottomNav` (`>=44px`), `.ics` Cockpit (`66.41x44 px`), 3 tabs `Telemetría` (`100.67x44 px`), botones `Alertas` (`309x44 px`) y `Datos` (`187x44 px`); gráfico Recharts SVG (`294x176 px`) en `375x812`. Limitación `webview_browser`: panel exterior a `1108px` y sin `page.evaluate()` |
@@ -112,6 +115,6 @@ Precedencia normativa estricta aplicada en todo el repositorio: **`03_DESIGN_SEC
 
 ```text
 Lee @STATE.md, @AGENTS.md y @docs/03_DESIGN_SECURITY_COMPLIANCE.md en C:\dev\glico-os.
-GLICO OS v2.2.1 (com.glicoos.app versionCode 6, 100% Cero API Keys con OCR Nativo ML Kit, Open Food Facts por texto y Medidas Caseras/Fracciones) está completado y validado (75/75 tests, tsc, qa:static, build PWA, cap sync android).
-Si el usuario solicita mejoras futuras (firma fija con keystore para Play Store/OTA, biomarcadores bioquímicos o navegación multi-día), parte desde este estado validado.
+GLICO OS v2.3.0 (com.glicoos.app versionCode 7, 100% Cero API Keys con OCR Geométrico ML Kit, Dictado Android, Sensor de Pasos Hardware, PLU/Etiquetas y Chef Tetris Histórico Acuenta/Jumbo) está completado y validado (79/79 tests, tsc, qa:static, build PWA, cap sync android).
+Si el usuario solicita mejoras futuras (firma fija con keystore para Play Store/OTA, Health Connect multi-fuente o biomarcadores bioquímicos), parte desde este estado validado.
 ```

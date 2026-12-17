@@ -1,4 +1,5 @@
-import { Footprints, Flame, HeartPulse } from 'lucide-react';
+import { useState } from 'react';
+import { Footprints, Flame, HeartPulse, RefreshCw } from 'lucide-react';
 import type { MacroTotals } from '../../domain/macros';
 import type { MacroTargets } from '../../types/core';
 
@@ -8,6 +9,7 @@ interface TelemetryBarsProps {
   stepsCompleted: number;
   cardioZone2CompletedMin: number;
   onAddSteps: (delta: number) => void;
+  onSyncDeviceSteps?: () => Promise<{ ok: boolean; message: string }>;
   onAddZone2: (delta: number) => void;
 }
 
@@ -50,8 +52,11 @@ export function TelemetryBars({
   stepsCompleted,
   cardioZone2CompletedMin,
   onAddSteps,
+  onSyncDeviceSteps,
   onAddZone2,
 }: TelemetryBarsProps) {
+  const [syncingSteps, setSyncingSteps] = useState(false);
+  const [stepNotice, setStepNotice] = useState<string | null>(null);
   const kcalRemaining = Math.max(0, targets.calories - consumed.calories);
   const kcalPct =
     targets.calories > 0 ? Math.min(100, Math.round((consumed.calories / targets.calories) * 100)) : 0;
@@ -129,13 +134,41 @@ export function TelemetryBars({
               / {targets.stepsTarget.toLocaleString('es-CL')}
             </span>
           </p>
-          <button
-            type="button"
-            onClick={() => onAddSteps(1000)}
-            className="cockpit-transition mt-2 min-h-[44px] w-full rounded-lg border border-borderSubtle bg-surface px-2 font-mono text-xs font-semibold text-accentAction hover:border-accentAction/60"
-          >
-            +1.000 pasos
-          </button>
+          <div className="mt-2 flex gap-1.5">
+            <button
+              type="button"
+              onClick={() => onAddSteps(1000)}
+              className="cockpit-transition min-h-[44px] flex-1 rounded-lg border border-borderSubtle bg-surface px-2 font-mono text-[11px] font-semibold text-accentAction hover:border-accentAction/60"
+            >
+              +1.000
+            </button>
+            {onSyncDeviceSteps && (
+              <button
+                type="button"
+                disabled={syncingSteps}
+                aria-label="Sincronizar pasos del teléfono"
+                onClick={async () => {
+                  setSyncingSteps(true);
+                  setStepNotice(null);
+                  try {
+                    const res = await onSyncDeviceSteps();
+                    setStepNotice(res.message);
+                  } finally {
+                    setSyncingSteps(false);
+                  }
+                }}
+                className="cockpit-transition inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-borderSubtle bg-surface px-2 text-protein hover:border-protein/60 disabled:opacity-50"
+              >
+                <RefreshCw
+                  className={`h-4 w-4 ${syncingSteps ? 'animate-spin' : ''}`}
+                  aria-hidden="true"
+                />
+              </button>
+            )}
+          </div>
+          {stepNotice && (
+            <p className="mt-1.5 text-[10px] leading-snug text-textMuted">{stepNotice}</p>
+          )}
         </div>
 
         <div className="rounded-xl border border-borderSubtle bg-elevated/60 p-3">

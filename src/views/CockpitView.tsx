@@ -29,6 +29,7 @@ interface CockpitViewProps {
   meals: MealEntry[];
   onChangeDayType: (next: DayType) => void;
   onAddSteps: (delta: number) => void;
+  onSyncDeviceSteps?: () => Promise<{ ok: boolean; message: string }>;
   onAddZone2: (delta: number) => void;
   onChangeWorkoutTime: (hhmm: string) => void;
   onResetWorkoutTime: () => void;
@@ -47,6 +48,7 @@ export function CockpitView({
   meals,
   onChangeDayType,
   onAddSteps,
+  onSyncDeviceSteps,
   onAddZone2,
   onChangeWorkoutTime,
   onResetWorkoutTime,
@@ -116,6 +118,7 @@ export function CockpitView({
             stepsCompleted={dailyLog.stepsCompleted}
             cardioZone2CompletedMin={dailyLog.cardioZone2CompletedMin}
             onAddSteps={onAddSteps}
+            onSyncDeviceSteps={onSyncDeviceSteps}
             onAddZone2={onAddZone2}
           />
 

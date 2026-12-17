@@ -10,13 +10,14 @@ import {
   ShieldAlert,
 } from 'lucide-react';
 import { OFF_ODBL_ATTRIBUTION } from '../../data/defaultPresets';
-import type { FoodAuditResult } from '../../domain/foodAudit';
+import { auditIngredients, type FoodAuditResult } from '../../domain/foodAudit';
 import { calculateMacrosForGrams } from '../../domain/macros';
 import { fetchProductByBarcode } from '../../services/openFoodFacts';
 import { getCurrentHHMM } from '../../db/database';
 import type { FoodItem, MealWindow } from '../../types/core';
 
 interface BarcodeScannerPanelProps {
+  foods: FoodItem[];
   blacklist: string[];
   onSaveFoodToCatalog: (food: FoodItem) => Promise<void>;
   onSaveAndLogFood: (payload: {
@@ -25,12 +26,15 @@ interface BarcodeScannerPanelProps {
     window: MealWindow;
     timestamp: string;
   }) => Promise<void>;
+  onCreateFromBarcode?: (barcode: string) => void;
 }
 
 export function BarcodeScannerPanel({
+  foods,
   blacklist,
   onSaveFoodToCatalog,
   onSaveAndLogFood,
+  onCreateFromBarcode,
 }: BarcodeScannerPanelProps) {
   const scannerRegionId = useId().replace(/:/g, '_');
   const scannerRef = useRef<Html5Qrcode | null>(null);
@@ -68,9 +72,21 @@ export function BarcodeScannerPanel({
     };
   }, []);
 
-  const handleLookup = async (code: string) => {
+  const handleLookup = async (rawCode: string) => {
+    const code = rawCode.trim();
     setErrorMsg(null);
     setSavedNotice(null);
+
+    const localMatch = foods.find((f) => f.barcode?.trim() === code);
+    if (localMatch) {
+      setLookupResult({
+        food: localMatch,
+        audit: auditIngredients(localMatch.ingredientsText, blacklist),
+      });
+      setSavedNotice('Encontrado en tu catálogo local (sin usar internet).');
+      return;
+    }
+
     setLoading(true);
     try {
       const res = await fetchProductByBarcode(code, blacklist);
@@ -214,8 +230,18 @@ export function BarcodeScannerPanel({
       )}
 
       {errorMsg && (
-        <div role="alert" className="rounded-2xl border border-alert/40 bg-surface p-4 text-xs text-alert">
-          {errorMsg}
+        <div role="alert" className="space-y-2.5 rounded-2xl border border-alert/40 bg-surface p-4 text-xs text-alert">
+          <p>{errorMsg}</p>
+          {onCreateFromBarcode && manualBarcode.trim().length > 0 && (
+            <button
+              type="button"
+              onClick={() => onCreateFromBarcode(manualBarcode.trim())}
+              className="cockpit-transition inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl bg-accentPrimary px-3 text-xs font-bold text-canvas hover:brightness-110"
+            >
+              <Camera className="h-4 w-4" aria-hidden="true" />
+              Crear producto {manualBarcode.trim()} con Foto Etiqueta (OCR)
+            </button>
+          )}
         </div>
       )}
 

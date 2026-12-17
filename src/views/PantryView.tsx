@@ -26,6 +26,7 @@ interface PantryViewProps {
   dailyLog: DailyLog | undefined;
   todayMeals: MealEntry[];
   recentMeals: MealEntry[];
+  allMeals: MealEntry[];
   pantry: PantryItem[];
   foods: FoodItem[];
   subTab?: PantryTabMode;
@@ -51,6 +52,7 @@ export function PantryView({
   dailyLog,
   todayMeals,
   recentMeals,
+  allMeals,
   pantry,
   foods,
   subTab: controlledSubTab,
@@ -184,7 +186,10 @@ export function PantryView({
           <ErrorBoundary moduleName="Chef Algorítmico Tetris de Macros">
             <MacroChefPanel
               todayKey={todayKey}
+              dayType={dailyLog?.dayType ?? 'TRAINING'}
               gap={macroGap}
+              todayMeals={todayMeals}
+              allMeals={allMeals}
               pantry={pantry}
               foods={foods}
               onRegisterRecipe={onRegisterRecipe}

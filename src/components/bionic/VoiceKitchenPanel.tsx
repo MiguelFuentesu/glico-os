@@ -1,48 +1,18 @@
-import { useMemo, useRef, useState } from 'react';
-import { CheckCircle2, Mic, MicOff } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { CheckCircle2, Mic } from 'lucide-react';
 import { calculateMacrosForGrams } from '../../domain/macros';
 import { parseSpanishVoiceCommand } from '../../domain/voiceParser';
 import { getCurrentHHMM } from '../../db/database';
+import {
+  captureVoiceTranscript,
+  isVoiceDictationAvailable,
+} from '../../services/deviceSpeech';
 import type { FoodItem, MealEntry, MealWindow } from '../../types/core';
 
 interface VoiceKitchenPanelProps {
   todayKey: string;
   foods: FoodItem[];
   onRegisterMeals: (entries: MealEntry[]) => Promise<void>;
-}
-
-interface SpeechRecognitionAlternativeLike {
-  transcript: string;
-}
-
-interface SpeechRecognitionResultLike {
-  0: SpeechRecognitionAlternativeLike;
-}
-
-interface SpeechRecognitionEventLike {
-  results: ArrayLike<SpeechRecognitionResultLike>;
-}
-
-interface SpeechRecognitionInstanceLike {
-  lang: string;
-  interimResults: boolean;
-  maxAlternatives: number;
-  onresult: ((event: SpeechRecognitionEventLike) => void) | null;
-  onerror: (() => void) | null;
-  onend: (() => void) | null;
-  start: () => void;
-  stop: () => void;
-}
-
-type SpeechRecognitionCtor = new () => SpeechRecognitionInstanceLike;
-
-function getSpeechRecognitionCtor(): SpeechRecognitionCtor | null {
-  if (typeof window === 'undefined') return null;
-  const win = window as unknown as {
-    SpeechRecognition?: SpeechRecognitionCtor;
-    webkitSpeechRecognition?: SpeechRecognitionCtor;
-  };
-  return win.SpeechRecognition ?? win.webkitSpeechRecognition ?? null;
 }
 
 const WINDOW_LABELS: Record<MealWindow, string> = {
@@ -60,7 +30,6 @@ export function VoiceKitchenPanel({
   foods,
   onRegisterMeals,
 }: VoiceKitchenPanelProps) {
-  const recognitionRef = useRef<SpeechRecognitionInstanceLike | null>(null);
   const [listening, setListening] = useState(false);
   const [transcript, setTranscript] = useState('');
   const [selectedWindow, setSelectedWindow] = useState<MealWindow>('LUNCH');
@@ -68,7 +37,7 @@ export function VoiceKitchenPanel({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
 
-  const speechSupported = getSpeechRecognitionCtor() !== null;
+  const speechSupported = isVoiceDictationAvailable();
 
   const parsed = useMemo(
     () => parseSpanishVoiceCommand(transcript, foods),
@@ -78,45 +47,20 @@ export function VoiceKitchenPanel({
   const effectiveWindow: MealWindow =
     !windowTouched && parsed.window ? parsed.window : selectedWindow;
 
-  const startListening = (lang: 'es-CL' | 'es-ES' = 'es-CL') => {
+  const handleStartDictation = async () => {
     setErrorMsg(null);
     setSavedNotice(null);
-    const Ctor = getSpeechRecognitionCtor();
-    if (!Ctor) {
-      setErrorMsg(
-        'El reconocimiento por voz no está disponible en este dispositivo. Puedes escribir o pegar la frase manualmente abajo.'
-      );
-      return;
-    }
-
+    setListening(true);
     try {
-      const rec = new Ctor();
-      rec.lang = lang;
-      rec.interimResults = false;
-      rec.maxAlternatives = 1;
-      rec.onresult = (event) => {
-        const text = event.results?.[0]?.[0]?.transcript ?? '';
-        setTranscript(text);
-      };
-      rec.onerror = () => {
-        setListening(false);
-        setErrorMsg('No se pudo capturar audio. Verifica permisos de micrófono o escribe la frase.');
-      };
-      rec.onend = () => {
-        setListening(false);
-      };
-      recognitionRef.current = rec;
-      setListening(true);
-      rec.start();
-    } catch {
+      const res = await captureVoiceTranscript('es-CL');
+      if (!res.ok) {
+        setErrorMsg(res.error);
+        return;
+      }
+      setTranscript(res.transcript);
+    } finally {
       setListening(false);
-      setErrorMsg('No se pudo iniciar el micrófono.');
     }
-  };
-
-  const stopListening = () => {
-    recognitionRef.current?.stop();
-    setListening(false);
   };
 
   const handleConfirmLocal = async () => {
@@ -156,25 +100,12 @@ export function VoiceKitchenPanel({
           </div>
           <button
             type="button"
-            onClick={() => (listening ? stopListening() : startListening('es-CL'))}
-            className={[
-              'cockpit-transition inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-3 text-xs font-bold',
-              listening
-                ? 'bg-alert text-canvas'
-                : 'bg-accentPrimary text-canvas hover:brightness-110',
-            ].join(' ')}
+            disabled={listening}
+            onClick={() => void handleStartDictation()}
+            className="cockpit-transition inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-accentPrimary px-3 text-xs font-bold text-canvas hover:brightness-110 disabled:opacity-60"
           >
-            {listening ? (
-              <>
-                <MicOff className="h-4 w-4" aria-hidden="true" />
-                Detener
-              </>
-            ) : (
-              <>
-                <Mic className="h-4 w-4" aria-hidden="true" />
-                {speechSupported ? 'Dictar' : 'Dictar (No disp.)'}
-              </>
-            )}
+            <Mic className="h-4 w-4" aria-hidden="true" />
+            {listening ? 'Escuchando...' : speechSupported ? 'Dictar' : 'Dictar (No disp.)'}
           </button>
         </div>
 

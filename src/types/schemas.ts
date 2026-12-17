@@ -223,7 +223,7 @@ export const backupExportSchema = z.object({
 export const barcodeSchema = z
   .string()
   .trim()
-  .regex(/^\d{8,14}$/, 'Código de barras inválido (8 a 14 dígitos numéricos).');
+  .regex(/^\d{4,14}$/, 'Código inválido (4 a 14 dígitos numéricos para PLU/EAN/UPC).');
 
 export const openFoodFactsSearchItemSchema = z.object({
   code: z.string().optional(),

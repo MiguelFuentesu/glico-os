@@ -26,6 +26,11 @@ import { MealModal } from './components/meals/MealModal';
 import { AppSettingsModal } from './components/settings/AppSettingsModal';
 import { computePeriWorkoutPlan } from './domain/crononutrition';
 import { isDeviceAlertsEnabled, schedulePlanDeviceNotifications } from './services/alerts';
+import {
+  hasDeviceStepPermission,
+  isDeviceStepSyncSupported,
+  syncDeviceSteps,
+} from './services/deviceSteps';
 import { DEFAULT_BLACKLISTED_INGREDIENTS } from './data/defaultBlacklist';
 import { useAndroidBackButton } from './hooks/useAndroidBackButton';
 import { useMobileKeyboardFocus } from './hooks/useMobileKeyboardFocus';
@@ -53,6 +58,7 @@ export function App() {
   const [mealModalOpen, setMealModalOpen] = useState(false);
   const [createFoodOpen, setCreateFoodOpen] = useState(false);
   const [createFoodInitialName, setCreateFoodInitialName] = useState('');
+  const [createFoodInitialBarcode, setCreateFoodInitialBarcode] = useState('');
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [editingEntry, setEditingEntry] = useState<MealEntry | null>(null);
   const [quickFoodId, setQuickFoodId] = useState<string | undefined>(undefined);
@@ -117,6 +123,42 @@ export function App() {
       dayType: nextType,
       updatedAt: new Date().toISOString(),
     });
+  };
+
+  useEffect(() => {
+    if (!seedReady || !isDeviceStepSyncSupported()) return;
+    let active = true;
+    async function autoSyncSteps() {
+      const granted = await hasDeviceStepPermission();
+      if (!granted || !active) return;
+      const res = await syncDeviceSteps();
+      if (!res.ok || !active) return;
+      const current = await db.dailyLogs.get(todayKey);
+      if (current && res.steps > current.stepsCompleted) {
+        await db.dailyLogs.update(todayKey, {
+          stepsCompleted: res.steps,
+          updatedAt: new Date().toISOString(),
+        });
+      }
+    }
+    void autoSyncSteps();
+    return () => {
+      active = false;
+    };
+  }, [seedReady, todayKey]);
+
+  const handleSyncDeviceSteps = async (): Promise<{ ok: boolean; message: string }> => {
+    const res = await syncDeviceSteps();
+    if (!res.ok) {
+      return { ok: false, message: res.error };
+    }
+    if (dailyLog && res.steps > dailyLog.stepsCompleted) {
+      await db.dailyLogs.update(todayKey, {
+        stepsCompleted: res.steps,
+        updatedAt: new Date().toISOString(),
+      });
+    }
+    return { ok: true, message: res.message };
   };
 
   const handleAddSteps = async (delta: number) => {
@@ -263,8 +305,9 @@ export function App() {
     setMealModalOpen(true);
   };
 
-  const openCreateFoodModal = (initialQuery = '') => {
+  const openCreateFoodModal = (initialQuery = '', initialBarcode = '') => {
     setCreateFoodInitialName(initialQuery);
+    setCreateFoodInitialBarcode(initialBarcode);
     setCreateFoodOpen(true);
   };
 
@@ -340,6 +383,7 @@ export function App() {
             meals={meals}
             onChangeDayType={(next) => void handleChangeDayType(next)}
             onAddSteps={(d) => void handleAddSteps(d)}
+            onSyncDeviceSteps={handleSyncDeviceSteps}
             onAddZone2={(d) => void handleAddZone2(d)}
             onChangeWorkoutTime={(t) => void handleChangeWorkoutTime(t)}
             onResetWorkoutTime={() => void handleResetWorkoutTime()}
@@ -386,6 +430,7 @@ export function App() {
             dailyLog={dailyLog}
             todayMeals={meals}
             recentMeals={recentMeals}
+            allMeals={allMeals}
             pantry={pantry}
             foods={foods}
             subTab={pantrySubTab}
@@ -449,6 +494,7 @@ export function App() {
         <CreateFoodModal
           isOpen={createFoodOpen}
           initialName={createFoodInitialName}
+          initialBarcode={createFoodInitialBarcode}
           blacklist={blacklist}
           onClose={() => setCreateFoodOpen(false)}
           onSaveFood={handleSaveFoodToCatalog}
